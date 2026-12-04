@@ -91,6 +91,39 @@ func TestVerifiesAndDecodesEvents(t *testing.T) {
 			},
 		},
 		{
+			`{"id":"evt_7","type":"email.received","created_at":"2026-11-20T09:00:00.000Z",` +
+				`"data":{"message_id":"msg_1","inbox_id":"inb_1","thread_id":null,"from":"jane@example.com",` +
+				`"to":["support@acme.dev"],"cc":[],"recipient":"support@acme.dev","subject":"Refund",` +
+				`"message_header_id":"<a@example.com>","in_reply_to":null,"received_at":"2026-11-20T09:00:00.000Z",` +
+				`"status":"delivered","tags":["billing"],"attachments":[{"id":"att_1","filename":"box.jpg",` +
+				`"content_type":"image/jpeg","size":1024,"content_id":null,"disposition":"attachment"}],` +
+				`"authentication":{"spf":"pass","dkim":"pass","dmarc":"fail"},"spam":null,"virus":"pass"}}`,
+			func(e *Event) bool {
+				return e.Type == EmailReceived &&
+					e.Received.MessageID == "msg_1" &&
+					e.Received.Tags[0] == "billing" &&
+					e.Received.Attachments[0].Filename == "box.jpg" &&
+					*e.Received.Authentication.DMARC == "fail" &&
+					e.Received.Spam == nil &&
+					e.Email == nil
+			},
+		},
+		{
+			`{"id":"evt_8","type":"email.held","created_at":"2026-11-20T09:00:00.000Z",` +
+				`"data":{"message_id":"msg_2","inbox_id":"inb_1","thread_id":null,"from":"spam@example.com",` +
+				`"to":["support@acme.dev"],"cc":[],"recipient":"support@acme.dev","subject":"Win",` +
+				`"message_header_id":null,"in_reply_to":null,"received_at":"2026-11-20T09:00:00.000Z",` +
+				`"status":"held","tags":[],"attachments":[],` +
+				`"authentication":{"spf":"fail","dkim":null,"dmarc":"fail"},"spam":"fail","virus":"pass"}}`,
+			func(e *Event) bool {
+				return e.Type == EmailHeld &&
+					e.Received.MessageID == "msg_2" &&
+					e.Received.Status == "held" &&
+					*e.Received.Spam == "fail" &&
+					e.Email == nil
+			},
+		},
+		{
 			`{"id":"evt_2","type":"contact.updated","created_at":"2026-10-10T09:00:00.000Z",` +
 				`"data":{"contact_id":"ct_1","email":"jane@acme.dev","first_name":null,"last_name":"Doe",` +
 				`"status":"subscribed","language":"en","properties":{"plan":"pro"},` +
