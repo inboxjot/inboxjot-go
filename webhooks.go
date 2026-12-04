@@ -20,6 +20,8 @@ const (
 	WebhookEmailRejected        WebhookEventType = "email.rejected"
 	WebhookEmailFailed          WebhookEventType = "email.failed"
 	WebhookEmailUnsubscribed    WebhookEventType = "email.unsubscribed"
+	WebhookEmailReceived        WebhookEventType = "email.received"
+	WebhookEmailHeld            WebhookEventType = "email.held"
 	WebhookContactCreated       WebhookEventType = "contact.created"
 	WebhookContactUpdated       WebhookEventType = "contact.updated"
 	WebhookContactDeleted       WebhookEventType = "contact.deleted"

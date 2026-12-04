@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -691,5 +693,174 @@ func TestDecodesEmails(t *testing.T) {
 func TestDecodesEvents(t *testing.T) {
 	if decode[SendEventResponse](t, `{"contact_id":"con_1"}`).ContactID != "con_1" {
 		t.Fatal("contact id did not decode")
+	}
+}
+
+func TestInboxRoutes(t *testing.T) {
+	paused := true
+
+	checkRoutes(t, []route{
+		{method: "GET", path: "/v1/inboxes", query: "after=cur_1&per_page=5&search=support", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Inboxes.List(ctx, ListInboxesParams{Search: "support", After: "cur_1", PerPage: 5}))
+		}},
+		{method: "POST", path: "/v1/inboxes", body: `{"name":"Support","local_part":"support","domain_id":"dom_1","destination":"webhook","webhook_endpoint_id":"whk_1"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Inboxes.Create(ctx, CreateInboxParams{Name: "Support", LocalPart: "support", DomainID: "dom_1", Destination: DestinationWebhook, WebhookEndpointID: "whk_1"}))
+		}},
+		{method: "GET", path: "/v1/inboxes/inb_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Inboxes.Get(ctx, "inb_1"))
+		}},
+		{method: "PATCH", path: "/v1/inboxes/inb_1", body: `{"domain_id":null,"destination":"forward","forward_to":"team@acme.dev","paused":true}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Inboxes.Update(ctx, "inb_1", UpdateInboxParams{DomainID: Null[string](), Destination: DestinationForward, ForwardTo: Value("team@acme.dev"), Paused: &paused}))
+		}},
+		{method: "DELETE", path: "/v1/inboxes/inb_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Inboxes.Delete(ctx, "inb_1"))
+		}},
+		{method: "POST", path: "/v1/inboxes/inb_1/test", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Inboxes.SendTest(ctx, "inb_1"))
+		}},
+		{method: "POST", path: "/v1/inboxes/inb_1/forwarding/resend", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Inboxes.ResendForwardingLink(ctx, "inb_1"))
+		}},
+		{method: "GET", path: "/v1/inbound/stats", query: "from=2026-10-01&to=2026-10-31&tz=Europe%2FBerlin", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Inboxes.Stats(ctx, InboundStatsParams{From: "2026-10-01", To: "2026-10-31", TimeZone: "Europe/Berlin"}))
+		}},
+		{method: "GET", path: "/v1/inbound/stats", query: "compare=true&from=2026-10-01&inbox_id=inb_1&to=2026-10-31", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Inboxes.Stats(ctx, InboundStatsParams{From: "2026-10-01", To: "2026-10-31", InboxID: "inb_1", Compare: true}))
+		}},
+	})
+}
+
+func TestMessageRoutes(t *testing.T) {
+	checkRoutes(t, []route{
+		{method: "GET", path: "/v1/messages", query: "inbox_id=inb_1&per_page=5&search=refund&status=held%2Cfailed&tag=billing", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.List(ctx, ListMessagesParams{Status: []MessageStatus{MessageHeld, MessageFailed}, InboxID: "inb_1", Search: "refund", Tag: "billing", PerPage: 5}))
+		}},
+		{method: "GET", path: "/v1/messages/msg_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.Get(ctx, "msg_1"))
+		}},
+		{method: "PATCH", path: "/v1/messages/msg_1", body: `{"add_tags":["billing"],"remove_tags":["urgent"]}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.Update(ctx, "msg_1", UpdateMessageParams{AddTags: []string{"billing"}, RemoveTags: []string{"urgent"}}))
+		}},
+		{method: "POST", path: "/v1/messages/msg_1/release", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.Release(ctx, "msg_1"))
+		}},
+		{method: "POST", path: "/v1/messages/msg_1/reply", body: `{"from":"Acme <support@acme.dev>","text":"Thanks","reply_all":true}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.Reply(ctx, "msg_1", ReplyMessageParams{From: "Acme <support@acme.dev>", Text: "Thanks", ReplyAll: true}))
+		}},
+		{method: "GET", path: "/v1/messages/msg_1/timeline", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.Timeline(ctx, "msg_1"))
+		}},
+		{method: "GET", path: "/v1/messages/tags", query: "search=bil", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.Tags(ctx, MessageTagsParams{Search: "bil"}))
+		}},
+		{method: "GET", path: "/v1/messages/msg_1/notes", query: "per_page=10", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.ListNotes(ctx, "msg_1", PageParams{PerPage: 10}))
+		}},
+		{method: "POST", path: "/v1/messages/msg_1/notes", body: `{"body":"Refund approved."}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.CreateNote(ctx, "msg_1", MessageNoteParams{Body: "Refund approved."}))
+		}},
+		{method: "PATCH", path: "/v1/messages/msg_1/notes/mnt_1", body: `{"body":"Done."}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.UpdateNote(ctx, "msg_1", "mnt_1", MessageNoteParams{Body: "Done."}))
+		}},
+		{method: "DELETE", path: "/v1/messages/msg_1/notes/mnt_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.DeleteNote(ctx, "msg_1", "mnt_1"))
+		}},
+	})
+}
+
+func TestMessageDownloadsReturnTheLink(t *testing.T) {
+	var followed bool
+	files := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		followed = true
+	}))
+	t.Cleanup(files.Close)
+
+	client, requests := startServer(t, func(_ int, w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/att_2") {
+			reply(w, 403, `{"name":"forbidden","status":403,"message":"The file is blocked"}`)
+			return
+		}
+		w.Header().Set("Location", files.URL+r.URL.Path+"?sig=1")
+		w.WriteHeader(http.StatusFound)
+	})
+
+	raw, err := client.Messages.GetRaw(context.Background(), "msg_1")
+	if err != nil || raw.URL != files.URL+"/v1/messages/msg_1/raw?sig=1" {
+		t.Fatalf("raw = %+v, %v", raw, err)
+	}
+
+	attachment, err := client.Messages.GetAttachment(context.Background(), "msg_1", "att_1")
+	if err != nil || attachment.URL != files.URL+"/v1/messages/msg_1/attachments/att_1?sig=1" {
+		t.Fatalf("attachment = %+v, %v", attachment, err)
+	}
+
+	_, err = client.Messages.GetAttachment(context.Background(), "msg_1", "att_2")
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.Name != ErrForbidden {
+		t.Fatalf("err = %v", err)
+	}
+
+	if followed || len(requests()) != 3 {
+		t.Fatalf("followed = %v, requests = %d", followed, len(requests()))
+	}
+}
+
+func TestDecodesInboxes(t *testing.T) {
+	page := decode[InboxPage](t, `{"data":[{"id":"inb_1","name":"Support","local_part":"support","domain_id":null,
+		"address":"support@acme.inboxjot.app","host":"acme.inboxjot.app","destination":"webhook",
+		"webhook_endpoint":{"id":"whk_1","name":null,"url":null},"forward_to":null,"forward_status":null,"forward_approver":null,"status":"paused",
+		"paused_at":"2026-11-20T09:20:00.000Z","paused_by":{"id":"usr_1","name":"Riti Shah"},
+		"stats":{"received":12,"failed":1,"held":0,"last_message_at":null,"received_last_day":3,"delivered_last_day":2,"spam_last_day":0,"avg_delivery_ms":null},
+		"created_at":"2026-11-20T09:00:00.000Z","updated_at":"2026-11-20T09:20:00.000Z"}],
+		"next_cursor":null,"prev_cursor":null,"total":1}`)
+	inbox := page.Data[0]
+	if page.Total != 1 || inbox.DomainID != nil || inbox.Destination != DestinationWebhook || inbox.WebhookEndpoint.Name != nil ||
+		inbox.Status != InboxPaused || inbox.PausedAt == nil || inbox.PausedBy.Name != "Riti Shah" || inbox.Stats.Received != 12 ||
+		inbox.Stats.AvgDeliveryMs != nil || inbox.ForwardStatus != nil {
+		t.Fatalf("inbox = %+v", inbox)
+	}
+
+	stats := decode[InboundStats](t, `{"from":"2026-10-01","to":"2026-10-02","tz":"UTC","refreshed_at":"2026-10-02T09:00:00.000Z","previous":null,
+		"stats":[{"day":"2026-10-01","received":4,"delivered":3,"webhook":2,"api":1,"forwarded":0,"spam":1,"virus":0,"auth_failed":0,"failed":0,"rejected":0,"active_inboxes":2}],
+		"total":{"received":4,"delivered":3,"webhook":2,"api":1,"forwarded":0,"spam":1,"virus":0,"auth_failed":0,"failed":0,"rejected":0,"active_inboxes":2}}`)
+	if stats.TimeZone != "UTC" || stats.Stats[0].Day != "2026-10-01" || stats.Stats[0].Webhook != 2 || stats.Total.ActiveInboxes != 2 {
+		t.Fatalf("stats = %+v", stats)
+	}
+
+	compared := decode[InboundStats](t, `{"from":"2026-10-02","to":"2026-10-02","tz":"UTC","refreshed_at":"2026-10-02T09:00:00.000Z","stats":[],
+		"total":{"received":1},"previous":{"from":"2026-10-01","to":"2026-10-01","stats":[{"day":"2026-10-01","received":4}],"total":{"received":4}}}`)
+	if compared.Previous == nil || compared.Previous.From != "2026-10-01" || compared.Previous.Stats[0].Received != 4 || compared.Previous.Total.Received != 4 {
+		t.Fatalf("compared = %+v", compared)
+	}
+}
+
+func TestDecodesMessages(t *testing.T) {
+	detail := decode[MessageDetail](t, `{"id":"msg_1","inbox_id":"inb_1","inbox_name":"Support","recipient":"support@acme.dev",
+		"from":{"email":"jane@example.com","name":null},"subject":"Refund","preview":"Hi","status":"held","status_reason":"spam",
+		"tags":["billing"],"thread_id":"thr_1","attachment_count":1,"size":2048,"received_at":"2026-11-20T09:00:00.000Z",
+		"to":["support@acme.dev"],"cc":[],"reply_to":[],"message_id":"<a@example.com>","in_reply_to":null,"references":[],
+		"text":"Hi","html":null,"reply_text":"Hi","headers":[{"name":"Subject","value":"Refund"}],
+		"authentication":{"spf":"pass","dkim":"pass","dmarc":null},"spam":"fail","virus":"pass",
+		"attachments":[{"id":"att_1","filename":"box.jpg","content_type":"image/jpeg","size":1024,"content_id":null,"disposition":"attachment","blocked":false}],
+		"deliveries":[{"endpoint_id":"whk_1","endpoint_name":null,"url":null,"status":"failed","response_status":500,"duration_ms":120,"attempts":3,
+			"next_attempt_at":null,"last_attempt_at":"2026-11-20T09:05:00.000Z"}],
+		"forward":null,"previous_id":null,"next_id":"msg_0"}`)
+	if detail.Status != MessageHeld || *detail.StatusReason != "spam" || detail.From.Name != nil || detail.Tags[0] != "billing" ||
+		detail.AttachmentCount != 1 || detail.Headers[0].Value != "Refund" || *detail.Authentication.SPF != "pass" ||
+		detail.Authentication.DMARC != nil || detail.Attachments[0].Blocked || *detail.Deliveries[0].ResponseStatus != 500 ||
+		detail.Forward != nil || *detail.NextID != "msg_0" || detail.ReceivedAt.IsZero() {
+		t.Fatalf("detail = %+v", detail)
+	}
+
+	timeline := decode[MessageTimeline](t, `{"data":[{"kind":"reply_sent","at":"2026-11-20T09:10:00.000Z","message_id":null,"email_id":"eml_1",
+		"name":"Riti Shah","address":"support@acme.dev","recipient":"jane@example.com","text":"Sorted","attachments":[],"status":"delivered","source":"api"}]}`)
+	if timeline.Data[0].Kind != "reply_sent" || *timeline.Data[0].EmailID != "eml_1" || timeline.Data[0].MessageID != nil {
+		t.Fatalf("timeline = %+v", timeline)
+	}
+
+	notes := decode[MessageNotePage](t, `{"data":[{"id":"mnt_1","body":"Refund approved.","author":null,"api_key":{"id":"key_1","name":"Helpdesk"},
+		"created_at":"2026-11-20T09:20:00.000Z","updated_at":"2026-11-20T09:20:00.000Z"}],"prev_cursor":null,"next_cursor":null,"total":1}`)
+	if notes.Total != 1 || notes.Data[0].Author != nil || notes.Data[0].APIKey.Name != "Helpdesk" {
+		t.Fatalf("notes = %+v", notes)
 	}
 }

@@ -50,6 +50,8 @@ type Client struct {
 	Topics    *TopicService
 	Brands    *BrandService
 	Webhooks  *WebhookService
+	Inboxes   *InboxService
+	Messages  *MessageService
 
 	// A pointer, so fmt prints an address and never the key.
 	apiKey     *string
@@ -114,6 +116,8 @@ func NewClient(apiKey string, opts ...Option) *Client {
 	c.Topics = &TopicService{c}
 	c.Brands = &BrandService{c}
 	c.Webhooks = &WebhookService{c}
+	c.Inboxes = &InboxService{c}
+	c.Messages = &MessageService{c}
 
 	return c
 }
@@ -354,7 +358,17 @@ func (c *Client) send(ctx context.Context, method, path string, payload []byte, 
 		req.Header.Set("Idempotency-Key", config.idempotencyKey)
 	}
 
-	resp, err := c.httpClient.Do(req)
+	httpClient := c.httpClient
+	link, isLink := out.(*DownloadLink)
+	if isLink {
+		noRedirect := *c.httpClient
+		noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		}
+		httpClient = &noRedirect
+	}
+
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return wrapConnectionError(ctx, err)
 	}
@@ -367,6 +381,16 @@ func (c *Client) send(ctx context.Context, method, path string, payload []byte, 
 
 	if resp.StatusCode >= 400 {
 		return readError(resp, data)
+	}
+
+	if isLink {
+		location, err := resp.Location()
+		if err != nil {
+			return fmt.Errorf("inboxjot: read download link: %w", err)
+		}
+		link.URL = location.String()
+
+		return nil
 	}
 
 	if out == nil {

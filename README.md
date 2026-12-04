@@ -8,7 +8,7 @@
   <a href="https://inboxjot.com/docs"><img src="https://inboxjot.com/badges/docs.svg?v=2" alt="Docs" height="24" /></a>
 </p>
 
-Send email, manage contacts, campaigns, templates and domains, and verify webhooks from your Go app. The SDK uses only the standard library and needs Go 1.24 or later.
+Send and receive email, manage contacts, campaigns, templates and domains, and verify webhooks from your Go app. The SDK uses only the standard library and needs Go 1.24 or later.
 
 ### Quick Start
 
@@ -54,7 +54,37 @@ file, _ := os.ReadFile("logo.png")
 image, err := client.Images.Upload(ctx, inboxjot.UploadImageParams{File: file, FileName: "logo.png"})
 ```
 
-The client covers the whole public API: `Emails`, `Contacts`, `Events`, `Campaigns`, `Templates`, `Domains`, `Images`, `Segments`, `Topics`, `Brands` and `Webhooks`. The [API reference](https://inboxjot.com/docs) lists every endpoint and field.
+The client covers the whole public API: `Emails`, `Contacts`, `Events`, `Campaigns`, `Templates`, `Domains`, `Images`, `Segments`, `Topics`, `Brands`, `Webhooks`, `Inboxes` and `Messages`. The [API reference](https://inboxjot.com/docs) lists every endpoint and field.
+
+### Receive Email
+
+An inbox takes mail at an address and sends each message to a webhook, keeps it for the API, or forwards it to another address:
+
+```go
+inbox, err := client.Inboxes.Create(ctx, inboxjot.CreateInboxParams{
+  Name:              "Support",
+  LocalPart:         "support",
+  DomainID:          "dom_...",
+  Destination:       inboxjot.DestinationWebhook,
+  WebhookEndpointID: "whk_...",
+})
+
+client.Inboxes.SendTest(ctx, inbox.ID)
+client.Inboxes.Stats(ctx, inboxjot.InboundStatsParams{From: "2026-11-01", To: "2026-11-30"})
+```
+
+Leave out `DomainID` to use the shared address. A `forward` inbox waits until someone at `ForwardTo` clicks the confirmation link, and `ResendForwardingLink` sends that link again.
+
+```go
+page, err := client.Messages.List(ctx, inboxjot.ListMessagesParams{InboxID: inbox.ID, Status: []inboxjot.MessageStatus{inboxjot.MessageHeld}})
+message, err := client.Messages.Get(ctx, "msg_...")
+
+client.Messages.Update(ctx, message.ID, inboxjot.UpdateMessageParams{AddTags: []string{"billing"}})
+client.Messages.Reply(ctx, message.ID, inboxjot.ReplyMessageParams{From: "Acme <support@acme.dev>", Text: "Thanks, we are on it."})
+client.Messages.CreateNote(ctx, message.ID, inboxjot.MessageNoteParams{Body: "Refund approved."})
+```
+
+`Messages.GetRaw` and `Messages.GetAttachment` return a `DownloadLink` whose `URL` works for 10 minutes. The client returns the link and does not download the file.
 
 ### Pagination
 
@@ -109,6 +139,8 @@ func handle(w http.ResponseWriter, r *http.Request) {
   }
 }
 ```
+
+An `email.received` event, and an `email.held` event for a message held as spam or a virus, fill `event.Received` with the message id, sender, recipients and attachment details. Call `client.Messages.Get` for the body.
 
 A bad signature, a missing header or a timestamp more than 5 minutes off returns an error.
 
