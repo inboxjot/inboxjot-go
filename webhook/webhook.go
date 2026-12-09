@@ -36,6 +36,8 @@ const (
 	EmailRejected        = inboxjot.WebhookEmailRejected
 	EmailFailed          = inboxjot.WebhookEmailFailed
 	EmailUnsubscribed    = inboxjot.WebhookEmailUnsubscribed
+	EmailReceived        = inboxjot.WebhookEmailReceived
+	EmailHeld            = inboxjot.WebhookEmailHeld
 	ContactCreated       = inboxjot.WebhookContactCreated
 	ContactUpdated       = inboxjot.WebhookContactUpdated
 	ContactDeleted       = inboxjot.WebhookContactDeleted
@@ -47,8 +49,9 @@ type Event struct {
 	CreatedAt time.Time       `json:"created_at"`
 	Data      json.RawMessage `json:"data"`
 
-	Email   *EmailData   `json:"-"`
-	Contact *ContactData `json:"-"`
+	Email    *EmailData    `json:"-"`
+	Received *ReceivedData `json:"-"`
+	Contact  *ContactData  `json:"-"`
 }
 
 type EmailData struct {
@@ -94,6 +97,35 @@ type Complaint struct {
 	Type ComplaintType `json:"type"`
 }
 
+type ReceivedData struct {
+	MessageID       string                         `json:"message_id"`
+	InboxID         *string                        `json:"inbox_id"`
+	ThreadID        *string                        `json:"thread_id"`
+	From            string                         `json:"from"`
+	To              []string                       `json:"to"`
+	Cc              []string                       `json:"cc"`
+	Recipient       string                         `json:"recipient"`
+	Subject         string                         `json:"subject"`
+	MessageHeaderID *string                        `json:"message_header_id"`
+	InReplyTo       *string                        `json:"in_reply_to"`
+	ReceivedAt      time.Time                      `json:"received_at"`
+	Status          inboxjot.MessageStatus         `json:"status"`
+	Tags            []string                       `json:"tags"`
+	Attachments     []ReceivedAttachment           `json:"attachments"`
+	Authentication  inboxjot.MessageAuthentication `json:"authentication"`
+	Spam            *string                        `json:"spam"`
+	Virus           *string                        `json:"virus"`
+}
+
+type ReceivedAttachment struct {
+	ID          string  `json:"id"`
+	Filename    string  `json:"filename"`
+	ContentType string  `json:"content_type"`
+	Size        int     `json:"size"`
+	ContentID   *string `json:"content_id"`
+	Disposition *string `json:"disposition"`
+}
+
 type ContactData struct {
 	ContactID  string                 `json:"contact_id"`
 	Email      string                 `json:"email"`
@@ -116,6 +148,9 @@ func (e *Event) UnmarshalJSON(data []byte) error {
 
 	eventType := string(e.Type)
 	switch {
+	case e.Type == EmailReceived || e.Type == EmailHeld:
+		e.Received = &ReceivedData{}
+		return json.Unmarshal(e.Data, e.Received)
 	case strings.HasPrefix(eventType, "email."):
 		e.Email = &EmailData{}
 		return json.Unmarshal(e.Data, e.Email)
