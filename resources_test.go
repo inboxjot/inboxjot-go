@@ -721,11 +721,8 @@ func TestInboxRoutes(t *testing.T) {
 		{method: "POST", path: "/v1/inboxes/inb_1/forwarding/resend", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Inboxes.ResendForwardingLink(ctx, "inb_1"))
 		}},
-		{method: "GET", path: "/v1/inbound/stats", query: "from=2026-10-01&to=2026-10-31&tz=Europe%2FBerlin", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Inboxes.Stats(ctx, InboundStatsParams{From: "2026-10-01", To: "2026-10-31", TimeZone: "Europe/Berlin"}))
-		}},
-		{method: "GET", path: "/v1/inbound/stats", query: "compare=true&from=2026-10-01&inbox_id=inb_1&to=2026-10-31", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Inboxes.Stats(ctx, InboundStatsParams{From: "2026-10-01", To: "2026-10-31", InboxID: "inb_1", Compare: true}))
+		{method: "GET", path: "/v1/inbound/stats", query: "compare=true&from=2026-10-01&inbox_id=inb_1&to=2026-10-31&tz=Europe%2FBerlin", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Inboxes.Stats(ctx, InboundStatsParams{From: "2026-10-01", To: "2026-10-31", TimeZone: "Europe/Berlin", InboxID: "inb_1", Compare: true}))
 		}},
 	})
 }
@@ -820,17 +817,13 @@ func TestDecodesInboxes(t *testing.T) {
 		t.Fatalf("inbox = %+v", inbox)
 	}
 
-	stats := decode[InboundStats](t, `{"from":"2026-10-01","to":"2026-10-02","tz":"UTC","refreshed_at":"2026-10-02T09:00:00.000Z","previous":null,
-		"stats":[{"day":"2026-10-01","received":4,"delivered":3,"webhook":2,"api":1,"forwarded":0,"spam":1,"virus":0,"auth_failed":0,"failed":0,"rejected":0,"active_inboxes":2}],
-		"total":{"received":4,"delivered":3,"webhook":2,"api":1,"forwarded":0,"spam":1,"virus":0,"auth_failed":0,"failed":0,"rejected":0,"active_inboxes":2}}`)
-	if stats.TimeZone != "UTC" || stats.Stats[0].Day != "2026-10-01" || stats.Stats[0].Webhook != 2 || stats.Total.ActiveInboxes != 2 {
+	stats := decode[InboundStats](t, `{"from":"2026-10-02","to":"2026-10-02","tz":"UTC","refreshed_at":"2026-10-02T09:00:00.000Z",
+		"stats":[{"day":"2026-10-02","received":4,"delivered":3,"webhook":2,"api":1,"forwarded":0,"spam":1,"virus":0,"auth_failed":0,"failed":0,"rejected":0,"active_inboxes":2}],
+		"total":{"received":4,"delivered":3,"webhook":2,"api":1,"forwarded":0,"spam":1,"virus":0,"auth_failed":0,"failed":0,"rejected":0,"active_inboxes":2},
+		"previous":{"from":"2026-10-01","to":"2026-10-01","stats":[{"day":"2026-10-01","received":1}],"total":{"received":1}}}`)
+	if stats.TimeZone != "UTC" || stats.Stats[0].Day != "2026-10-02" || stats.Stats[0].Webhook != 2 || stats.Total.ActiveInboxes != 2 ||
+		stats.Previous == nil || stats.Previous.From != "2026-10-01" || stats.Previous.Stats[0].Received != 1 || stats.Previous.Total.Received != 1 {
 		t.Fatalf("stats = %+v", stats)
-	}
-
-	compared := decode[InboundStats](t, `{"from":"2026-10-02","to":"2026-10-02","tz":"UTC","refreshed_at":"2026-10-02T09:00:00.000Z","stats":[],
-		"total":{"received":1},"previous":{"from":"2026-10-01","to":"2026-10-01","stats":[{"day":"2026-10-01","received":4}],"total":{"received":4}}}`)
-	if compared.Previous == nil || compared.Previous.From != "2026-10-01" || compared.Previous.Stats[0].Received != 4 || compared.Previous.Total.Received != 4 {
-		t.Fatalf("compared = %+v", compared)
 	}
 }
 
