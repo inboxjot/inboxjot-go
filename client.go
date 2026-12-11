@@ -126,11 +126,20 @@ type RequestOption func(*requestConfig)
 
 type requestConfig struct {
 	idempotencyKey string
+	ifMatch        string
 }
 
 func WithIdempotencyKey(key string) RequestOption {
 	return func(config *requestConfig) {
 		config.idempotencyKey = key
+	}
+}
+
+// WithIfMatch sends If-Match with an update. The update fails with ErrPreconditionFailed
+// when the template changed after this ETag.
+func WithIfMatch(etag string) RequestOption {
+	return func(config *requestConfig) {
+		config.ifMatch = etag
 	}
 }
 
@@ -146,7 +155,7 @@ const (
 	ErrUserNotVerified              ErrorName = "user_not_verified"
 	ErrRateLimitExceeded            ErrorName = "rate_limit_exceeded"
 	ErrConflict                     ErrorName = "conflict"
-	ErrEditConflict                 ErrorName = "edit_conflict"
+	ErrPreconditionFailed           ErrorName = "precondition_failed"
 	ErrLimitExceeded                ErrorName = "limit_exceeded"
 	ErrReauthenticationRequired     ErrorName = "reauthentication_required"
 	ErrInvalidIdempotencyKey        ErrorName = "invalid_idempotency_key"
@@ -354,6 +363,9 @@ func (c *Client) send(ctx context.Context, method, path string, payload []byte, 
 	req.Header.Set("User-Agent", "inboxjot-go/"+Version)
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if config.ifMatch != "" {
+		req.Header.Set("If-Match", config.ifMatch)
 	}
 	if config.idempotencyKey != "" {
 		req.Header.Set("Idempotency-Key", config.idempotencyKey)

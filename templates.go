@@ -26,8 +26,6 @@ type UpdateTemplateParams struct {
 	Preheader Nullable[string] `json:"preheader,omitzero"`
 	HTML      Nullable[string] `json:"html,omitzero"`
 	Content   map[string]any   `json:"content,omitempty"`
-	// BaseUpdatedAt is the UpdatedAt the change starts from. A newer draft fails with ErrEditConflict.
-	BaseUpdatedAt time.Time `json:"base_updated_at,omitzero"`
 }
 
 type ListTemplatesParams struct {
@@ -52,6 +50,8 @@ type TemplateDetail struct {
 	HasUnpublishedChanges bool      `json:"has_unpublished_changes"`
 	CreatedAt             time.Time `json:"created_at"`
 	UpdatedAt             time.Time `json:"updated_at"`
+	// ETag is the version of the draft. Pass it to WithIfMatch.
+	ETag string `json:"etag"`
 }
 
 type TemplateStats struct {

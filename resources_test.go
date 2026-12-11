@@ -124,10 +124,6 @@ func TestTemplateRoutes(t *testing.T) {
 		{method: "PATCH", path: "/v1/templates/tpl_1", body: `{"preheader":""}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Templates.Update(ctx, "tpl_1", UpdateTemplateParams{Preheader: Value("")}))
 		}},
-		{method: "PATCH", path: "/v1/templates/tpl_1", body: `{"subject":"Hi","base_updated_at":"2026-10-21T09:00:00.123Z"}`, call: func(ctx context.Context, c *Client) error {
-			base := time.Date(2026, 10, 21, 9, 0, 0, 123_000_000, time.UTC)
-			return ignore(c.Templates.Update(ctx, "tpl_1", UpdateTemplateParams{Subject: Value("Hi"), BaseUpdatedAt: base}))
-		}},
 		{method: "DELETE", path: "/v1/templates/tpl_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Templates.Delete(ctx, "tpl_1"))
 		}},
