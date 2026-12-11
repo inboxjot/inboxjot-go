@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/inboxjot/inboxjot-go"
 )
 
 const (
@@ -135,6 +137,78 @@ func TestVerifiesAndDecodesEvents(t *testing.T) {
 					e.Email == nil
 			},
 		},
+		{
+			`{"id":"evt_9","type":"contact.unsubscribed","created_at":"2026-10-17T09:30:00.000Z",` +
+				`"data":{"contact_id":"con_1","email":"riti@example.com","user_id":null,"brand_id":"brd_1",` +
+				`"source":"one_click","email_id":"eml_1","tags":[{"name":"campaign","value":"spring"}]}}`,
+			func(e *Event) bool {
+				return e.Type == ContactUnsubscribed &&
+					e.Subscription.BrandID == "brd_1" &&
+					e.Subscription.TopicID == "" &&
+					e.Subscription.UserID == nil &&
+					e.Subscription.Source == SourceOneClick &&
+					e.Subscription.EmailID == "eml_1" &&
+					e.Subscription.Tags[0].Value == "spring" &&
+					e.Contact == nil
+			},
+		},
+		{
+			`{"id":"evt_10","type":"contact.topic.subscribed","created_at":"2026-10-17T09:30:00.000Z",` +
+				`"data":{"contact_id":"con_1","email":"riti@example.com","user_id":"usr_42","topic_id":"top_1",` +
+				`"source":"form"}}`,
+			func(e *Event) bool {
+				return e.Type == ContactTopicSubscribed &&
+					e.Subscription.TopicID == "top_1" &&
+					e.Subscription.BrandID == "" &&
+					*e.Subscription.UserID == "usr_42" &&
+					e.Subscription.Source == SourceForm &&
+					e.Subscription.EmailID == "" &&
+					e.Subscription.Tags == nil &&
+					e.Contact == nil
+			},
+		},
+		{
+			`{"id":"evt_11","type":"campaign.sent","created_at":"2026-10-17T10:05:00.000Z",` +
+				`"data":{"campaign_id":"cmp_1","name":"Spring sale","topic_id":"top_1","queued_count":1840,` +
+				`"skipped_count":12,"started_at":null,"completed_at":"2026-10-17T10:05:00.000Z"}}`,
+			func(e *Event) bool {
+				return e.Type == CampaignSent &&
+					e.Campaign.CampaignID == "cmp_1" &&
+					e.Campaign.QueuedCount == 1840 &&
+					e.Campaign.SkippedCount == 12 &&
+					e.Campaign.StartedAt == nil &&
+					e.Campaign.CompletedAt.Equal(time.Date(2026, 10, 17, 10, 5, 0, 0, time.UTC))
+			},
+		},
+		{
+			`{"id":"evt_12","type":"suppression.created","created_at":"2026-10-17T09:30:00.000Z",` +
+				`"data":{"suppression_id":"sup_1","email":"riti@example.com","reason":"bounce","scope":"all",` +
+				`"expires_at":null,"email_id":"eml_1","tags":[{"name":"flow","value":"welcome"}]}}`,
+			func(e *Event) bool {
+				return e.Type == SuppressionCreated &&
+					e.Suppression.SuppressionID == "sup_1" &&
+					e.Suppression.Reason == ReasonBounce &&
+					e.Suppression.Scope == ScopeAll &&
+					e.Suppression.ExpiresAt == nil &&
+					e.Suppression.EmailID == "eml_1" &&
+					e.Suppression.Tags[0].Value == "welcome"
+			},
+		},
+		{
+			`{"id":"evt_14","type":"domain.verified","created_at":"2026-10-17T09:30:00.000Z",` +
+				`"data":{"domain_id":"dom_1","name":"send.acme.dev","status":"verified","region":"us-east-1",` +
+				`"records":[{"kind":"dkim","type":"TXT","name":"inboxjot._domainkey.send.acme.dev",` +
+				`"value":"v=DKIM1; k=rsa; p=MIGf","status":"verified"}]}}`,
+			func(e *Event) bool {
+				return e.Type == DomainVerified &&
+					e.Domain.DomainID == "dom_1" &&
+					e.Domain.Status == inboxjot.DomainVerified &&
+					e.Domain.Region == "us-east-1" &&
+					e.Domain.Records[0].Kind == inboxjot.RecordDKIM &&
+					e.Domain.Records[0].Priority == nil &&
+					e.Domain.Records[0].Status == inboxjot.DomainVerified
+			},
+		},
 	}
 
 	for _, tc := range cases {
@@ -232,14 +306,14 @@ func TestDecodesUnknownValues(t *testing.T) {
 		t.Fatalf("email = %+v", event.Email)
 	}
 
-	payload = []byte(`{"id":"evt_6","type":"domain.verified","created_at":"2026-10-10T09:00:00.000Z","data":{"id":"dom_1"}}`)
+	payload = []byte(`{"id":"evt_6","type":"campaign.started","created_at":"2026-10-10T09:00:00.000Z","data":{"id":"cmp_1"}}`)
 	signature, _ = Sign(specSecret, "evt_6", now, payload)
 
 	event, err = Verify(payload, makeHeaders("evt_6", now.Unix(), signature), specSecret)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if event.Email != nil || event.Contact != nil || string(event.Data) != `{"id":"dom_1"}` {
+	if event.Email != nil || event.Contact != nil || event.Campaign != nil || string(event.Data) != `{"id":"cmp_1"}` {
 		t.Fatalf("event = %+v", event)
 	}
 }
