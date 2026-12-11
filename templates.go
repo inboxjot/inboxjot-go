@@ -26,6 +26,8 @@ type UpdateTemplateParams struct {
 	Preheader Nullable[string] `json:"preheader,omitzero"`
 	HTML      Nullable[string] `json:"html,omitzero"`
 	Content   map[string]any   `json:"content,omitempty"`
+	// BaseUpdatedAt is the UpdatedAt the change starts from. A newer draft fails with ErrEditConflict.
+	BaseUpdatedAt time.Time `json:"base_updated_at,omitzero"`
 }
 
 type ListTemplatesParams struct {

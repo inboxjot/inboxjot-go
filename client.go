@@ -146,6 +146,7 @@ const (
 	ErrUserNotVerified              ErrorName = "user_not_verified"
 	ErrRateLimitExceeded            ErrorName = "rate_limit_exceeded"
 	ErrConflict                     ErrorName = "conflict"
+	ErrEditConflict                 ErrorName = "edit_conflict"
 	ErrLimitExceeded                ErrorName = "limit_exceeded"
 	ErrReauthenticationRequired     ErrorName = "reauthentication_required"
 	ErrInvalidIdempotencyKey        ErrorName = "invalid_idempotency_key"
