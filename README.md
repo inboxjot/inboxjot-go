@@ -142,6 +142,8 @@ func handle(w http.ResponseWriter, r *http.Request) {
 
 An `email.received` event, and an `email.held` event for a message held as spam or a virus, fill `event.Received` with the message id, sender, recipients and attachment details. Call `client.Messages.Get` for the body.
 
+The other event families fill their own field: `contact.subscribed`, `contact.unsubscribed`, `contact.topic.subscribed` and `contact.topic.unsubscribed` fill `event.Subscription`, `campaign.sent` fills `event.Campaign`, `suppression.created` and `suppression.deleted` fill `event.Suppression`, and `domain.verified` and `domain.failed` fill `event.Domain`. An event type that the SDK does not know keeps only `event.Data`, so ignore it.
+
 A bad signature, a missing header or a timestamp more than 5 minutes off returns an error.
 
 ### Contributing

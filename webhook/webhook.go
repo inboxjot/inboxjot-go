@@ -26,21 +26,30 @@ var (
 type EventType = inboxjot.WebhookEventType
 
 const (
-	EmailSent            = inboxjot.WebhookEmailSent
-	EmailDelivered       = inboxjot.WebhookEmailDelivered
-	EmailOpened          = inboxjot.WebhookEmailOpened
-	EmailClicked         = inboxjot.WebhookEmailClicked
-	EmailBounced         = inboxjot.WebhookEmailBounced
-	EmailComplained      = inboxjot.WebhookEmailComplained
-	EmailDeliveryDelayed = inboxjot.WebhookEmailDeliveryDelayed
-	EmailRejected        = inboxjot.WebhookEmailRejected
-	EmailFailed          = inboxjot.WebhookEmailFailed
-	EmailUnsubscribed    = inboxjot.WebhookEmailUnsubscribed
-	EmailReceived        = inboxjot.WebhookEmailReceived
-	EmailHeld            = inboxjot.WebhookEmailHeld
-	ContactCreated       = inboxjot.WebhookContactCreated
-	ContactUpdated       = inboxjot.WebhookContactUpdated
-	ContactDeleted       = inboxjot.WebhookContactDeleted
+	EmailSent                = inboxjot.WebhookEmailSent
+	EmailDelivered           = inboxjot.WebhookEmailDelivered
+	EmailOpened              = inboxjot.WebhookEmailOpened
+	EmailClicked             = inboxjot.WebhookEmailClicked
+	EmailBounced             = inboxjot.WebhookEmailBounced
+	EmailComplained          = inboxjot.WebhookEmailComplained
+	EmailDeliveryDelayed     = inboxjot.WebhookEmailDeliveryDelayed
+	EmailRejected            = inboxjot.WebhookEmailRejected
+	EmailFailed              = inboxjot.WebhookEmailFailed
+	EmailUnsubscribed        = inboxjot.WebhookEmailUnsubscribed
+	EmailReceived            = inboxjot.WebhookEmailReceived
+	EmailHeld                = inboxjot.WebhookEmailHeld
+	ContactCreated           = inboxjot.WebhookContactCreated
+	ContactUpdated           = inboxjot.WebhookContactUpdated
+	ContactDeleted           = inboxjot.WebhookContactDeleted
+	ContactSubscribed        = inboxjot.WebhookContactSubscribed
+	ContactUnsubscribed      = inboxjot.WebhookContactUnsubscribed
+	ContactTopicSubscribed   = inboxjot.WebhookContactTopicSubscribed
+	ContactTopicUnsubscribed = inboxjot.WebhookContactTopicUnsubscribed
+	CampaignSent             = inboxjot.WebhookCampaignSent
+	SuppressionCreated       = inboxjot.WebhookSuppressionCreated
+	SuppressionDeleted       = inboxjot.WebhookSuppressionDeleted
+	DomainVerified           = inboxjot.WebhookDomainVerified
+	DomainFailed             = inboxjot.WebhookDomainFailed
 )
 
 type Event struct {
@@ -49,9 +58,13 @@ type Event struct {
 	CreatedAt time.Time       `json:"created_at"`
 	Data      json.RawMessage `json:"data"`
 
-	Email    *EmailData    `json:"-"`
-	Received *ReceivedData `json:"-"`
-	Contact  *ContactData  `json:"-"`
+	Email        *EmailData        `json:"-"`
+	Received     *ReceivedData     `json:"-"`
+	Contact      *ContactData      `json:"-"`
+	Subscription *SubscriptionData `json:"-"`
+	Campaign     *CampaignData     `json:"-"`
+	Suppression  *SuppressionData  `json:"-"`
+	Domain       *DomainData       `json:"-"`
 }
 
 type EmailData struct {
@@ -138,6 +151,75 @@ type ContactData struct {
 	UpdatedAt  time.Time              `json:"updated_at"`
 }
 
+type ConsentSource string
+
+const (
+	SourceOneClick     ConsentSource = "one_click"
+	SourcePreferences  ConsentSource = "preferences"
+	SourceComplaint    ConsentSource = "complaint"
+	SourceForm         ConsentSource = "form"
+	SourceConfirmation ConsentSource = "confirmation"
+	SourceDashboard    ConsentSource = "dashboard"
+	SourceAPI          ConsentSource = "api"
+	SourceMCP          ConsentSource = "mcp"
+	SourceImport       ConsentSource = "import"
+	SourceAutomation   ConsentSource = "automation"
+)
+
+type SubscriptionData struct {
+	ContactID string         `json:"contact_id"`
+	Email     string         `json:"email"`
+	UserID    *string        `json:"user_id"`
+	BrandID   string         `json:"brand_id"`
+	TopicID   string         `json:"topic_id"`
+	Source    ConsentSource  `json:"source"`
+	EmailID   string         `json:"email_id"`
+	Tags      []inboxjot.Tag `json:"tags"`
+}
+
+type CampaignData struct {
+	CampaignID   string     `json:"campaign_id"`
+	Name         string     `json:"name"`
+	TopicID      string     `json:"topic_id"`
+	QueuedCount  int        `json:"queued_count"`
+	SkippedCount int        `json:"skipped_count"`
+	StartedAt    *time.Time `json:"started_at"`
+	CompletedAt  time.Time  `json:"completed_at"`
+}
+
+type SuppressionReason string
+
+const (
+	ReasonBounce    SuppressionReason = "bounce"
+	ReasonComplaint SuppressionReason = "complaint"
+	ReasonManual    SuppressionReason = "manual"
+)
+
+type SuppressionScope string
+
+const (
+	ScopeAll       SuppressionScope = "all"
+	ScopeMarketing SuppressionScope = "marketing"
+)
+
+type SuppressionData struct {
+	SuppressionID string            `json:"suppression_id"`
+	Email         string            `json:"email"`
+	Reason        SuppressionReason `json:"reason"`
+	Scope         SuppressionScope  `json:"scope"`
+	ExpiresAt     *time.Time        `json:"expires_at"`
+	EmailID       string            `json:"email_id"`
+	Tags          []inboxjot.Tag    `json:"tags"`
+}
+
+type DomainData struct {
+	DomainID string                  `json:"domain_id"`
+	Name     string                  `json:"name"`
+	Status   inboxjot.DomainStatus   `json:"status"`
+	Region   string                  `json:"region"`
+	Records  []inboxjot.DomainRecord `json:"records"`
+}
+
 func (e *Event) UnmarshalJSON(data []byte) error {
 	type rawEvent Event
 
@@ -146,11 +228,26 @@ func (e *Event) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	eventType := string(e.Type)
-	switch {
-	case e.Type == EmailReceived || e.Type == EmailHeld:
+	switch e.Type {
+	case EmailReceived, EmailHeld:
 		e.Received = &ReceivedData{}
 		return json.Unmarshal(e.Data, e.Received)
+	case ContactSubscribed, ContactUnsubscribed, ContactTopicSubscribed, ContactTopicUnsubscribed:
+		e.Subscription = &SubscriptionData{}
+		return json.Unmarshal(e.Data, e.Subscription)
+	case CampaignSent:
+		e.Campaign = &CampaignData{}
+		return json.Unmarshal(e.Data, e.Campaign)
+	case SuppressionCreated, SuppressionDeleted:
+		e.Suppression = &SuppressionData{}
+		return json.Unmarshal(e.Data, e.Suppression)
+	case DomainVerified, DomainFailed:
+		e.Domain = &DomainData{}
+		return json.Unmarshal(e.Data, e.Domain)
+	}
+
+	eventType := string(e.Type)
+	switch {
 	case strings.HasPrefix(eventType, "email."):
 		e.Email = &EmailData{}
 		return json.Unmarshal(e.Data, e.Email)
