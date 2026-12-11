@@ -148,6 +148,27 @@ func TestReadsAPIKeyFromEnvironment(t *testing.T) {
 	}
 }
 
+func TestSendsIfMatchAndDoesNotRetryAStaleUpdate(t *testing.T) {
+	client, requests := startServer(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
+		reply(w, 412, `{"name":"precondition_failed","status":412,"message":"The template changed after the version in If-Match.","errors":[],"request_id":null}`)
+	})
+
+	params := UpdateTemplateParams{Subject: Value("Hi")}
+	_, err := client.Templates.Update(context.Background(), "tpl_1", params, WithIfMatch(`"v1"`), WithIdempotencyKey("k1"))
+
+	var apiErr *Error
+	if !errors.As(err, &apiErr) || apiErr.Name != ErrPreconditionFailed {
+		t.Fatalf("err = %v", err)
+	}
+	got := requests()
+	if len(got) != 1 {
+		t.Fatalf("requests = %d", len(got))
+	}
+	if ifMatch := got[0].header.Get("If-Match"); ifMatch != `"v1"` {
+		t.Fatalf("If-Match = %q", ifMatch)
+	}
+}
+
 func TestRetries(t *testing.T) {
 	cases := []struct {
 		name     string

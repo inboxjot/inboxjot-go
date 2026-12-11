@@ -50,6 +50,8 @@ type TemplateDetail struct {
 	HasUnpublishedChanges bool      `json:"has_unpublished_changes"`
 	CreatedAt             time.Time `json:"created_at"`
 	UpdatedAt             time.Time `json:"updated_at"`
+	// ETag is the version of the draft. Pass it to WithIfMatch.
+	ETag string `json:"etag"`
 }
 
 type TemplateStats struct {
