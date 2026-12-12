@@ -7,13 +7,35 @@ import (
 	"time"
 )
 
+// EmailEditor is how the content of an email is edited and sent.
+type EmailEditor string
+
+const (
+	// EmailEditorVisual keeps the email as editor blocks that stay editable in the dashboard.
+	EmailEditorVisual EmailEditor = "visual"
+	// EmailEditorHTML sends the HTML as written.
+	EmailEditorHTML EmailEditor = "html"
+)
+
+// TextMode tells whether the plain text of an HTML email was written or made from the HTML.
+type TextMode string
+
+const (
+	TextModeGenerated TextMode = "generated"
+	TextModeCustom    TextMode = "custom"
+)
+
 type CreateTemplateParams struct {
 	Name      string           `json:"name"`
 	From      Nullable[string] `json:"from,omitzero"`
 	ReplyTo   Nullable[string] `json:"reply_to,omitzero"`
 	Subject   Nullable[string] `json:"subject,omitzero"`
 	Preheader Nullable[string] `json:"preheader,omitzero"`
-	HTML      Nullable[string] `json:"html,omitzero"`
+	// Editor EmailEditorHTML keeps HTML as written. Without it, the API turns the HTML into editor blocks.
+	Editor EmailEditor      `json:"editor,omitempty"`
+	HTML   Nullable[string] `json:"html,omitzero"`
+	// Text is the plain text part of an HTML template. Null[string]() makes it from the HTML.
+	Text      Nullable[string] `json:"text,omitzero"`
 	Content   map[string]any   `json:"content,omitempty"`
 	StarterID string           `json:"starter_id,omitempty"`
 }
@@ -24,8 +46,12 @@ type UpdateTemplateParams struct {
 	ReplyTo   Nullable[string] `json:"reply_to,omitzero"`
 	Subject   Nullable[string] `json:"subject,omitzero"`
 	Preheader Nullable[string] `json:"preheader,omitzero"`
-	HTML      Nullable[string] `json:"html,omitzero"`
-	Content   map[string]any   `json:"content,omitempty"`
+	// Editor changes the editor. Without it, the template keeps its current editor.
+	Editor EmailEditor      `json:"editor,omitempty"`
+	HTML   Nullable[string] `json:"html,omitzero"`
+	// Text is the plain text part of an HTML template. Null[string]() makes it from the HTML.
+	Text    Nullable[string] `json:"text,omitzero"`
+	Content map[string]any   `json:"content,omitempty"`
 }
 
 type ListTemplatesParams struct {
@@ -38,18 +64,20 @@ type ListTemplatesParams struct {
 }
 
 type TemplateDetail struct {
-	ID                    string    `json:"id"`
-	Name                  string    `json:"name"`
-	From                  string    `json:"from"`
-	ReplyTo               *string   `json:"reply_to"`
-	Subject               string    `json:"subject"`
-	Preheader             string    `json:"preheader"`
-	HTML                  string    `json:"html"`
-	Text                  string    `json:"text"`
-	PublishedVersionID    *string   `json:"published_version_id"`
-	HasUnpublishedChanges bool      `json:"has_unpublished_changes"`
-	CreatedAt             time.Time `json:"created_at"`
-	UpdatedAt             time.Time `json:"updated_at"`
+	ID                    string      `json:"id"`
+	Name                  string      `json:"name"`
+	From                  string      `json:"from"`
+	ReplyTo               *string     `json:"reply_to"`
+	Subject               string      `json:"subject"`
+	Preheader             string      `json:"preheader"`
+	Editor                EmailEditor `json:"editor"`
+	HTML                  string      `json:"html"`
+	Text                  string      `json:"text"`
+	TextMode              TextMode    `json:"text_mode"`
+	PublishedVersionID    *string     `json:"published_version_id"`
+	HasUnpublishedChanges bool        `json:"has_unpublished_changes"`
+	CreatedAt             time.Time   `json:"created_at"`
+	UpdatedAt             time.Time   `json:"updated_at"`
 	// ETag is the version of the draft. Pass it to WithIfMatch.
 	ETag string `json:"etag"`
 }

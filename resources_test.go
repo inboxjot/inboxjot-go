@@ -118,6 +118,9 @@ func TestTemplateRoutes(t *testing.T) {
 		{method: "POST", path: "/v1/templates", body: `{"name":"Welcome","reply_to":null,"starter_id":"welcome"}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Templates.Create(ctx, CreateTemplateParams{Name: "Welcome", ReplyTo: Null[string](), StarterID: "welcome"}))
 		}},
+		{method: "POST", path: "/v1/templates", body: `{"name":"Welcome","editor":"html","html":"Hi","text":null}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Templates.Create(ctx, CreateTemplateParams{Name: "Welcome", Editor: EmailEditorHTML, HTML: Value("Hi"), Text: Null[string]()}))
+		}},
 		{method: "GET", path: "/v1/templates/tpl_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Templates.Get(ctx, "tpl_1"))
 		}},
@@ -414,9 +417,10 @@ func TestDecodesVersions(t *testing.T) {
 }
 
 func TestDecodesTemplates(t *testing.T) {
-	template := decode[TemplateDetail](t, `{"id":"tpl_1","name":"Welcome","from":"","reply_to":null,"subject":"","preheader":"","html":"","text":"",
+	template := decode[TemplateDetail](t, `{"id":"tpl_1","name":"Welcome","from":"","reply_to":null,"subject":"","preheader":"","editor":"html","html":"","text":"","text_mode":"custom",
 		"published_version_id":null,"has_unpublished_changes":true,"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z"}`)
-	if template.ReplyTo != nil || template.PublishedVersionID != nil || !template.HasUnpublishedChanges {
+	if template.ReplyTo != nil || template.PublishedVersionID != nil || !template.HasUnpublishedChanges ||
+		template.Editor != EmailEditorHTML || template.TextMode != TextModeCustom {
 		t.Fatalf("template = %+v", template)
 	}
 
