@@ -24,6 +24,16 @@ type UploadImageParams struct {
 	FileName string
 }
 
+type CreateUploadURLParams struct {
+	ContentType string `json:"content_type"` // "image/png", "image/jpeg" or "image/gif"
+	Size        int64  `json:"size"`
+}
+
+type AddImageParams struct {
+	Key      string `json:"key"`
+	FileName string `json:"file_name,omitempty"`
+}
+
 type ListImagesParams struct {
 	Query     string
 	Type      ImageType
@@ -52,7 +62,7 @@ type ImagePage struct {
 	PrevCursor *string `json:"prev_cursor"`
 }
 
-type imageUploadTarget struct {
+type ImageUploadTarget struct {
 	UploadURL string `json:"upload_url"`
 	Key       string `json:"key"`
 }
@@ -85,11 +95,7 @@ func (s *ImageService) Upload(ctx context.Context, params UploadImageParams, opt
 		return nil, err
 	}
 
-	presign := struct {
-		ContentType string `json:"content_type"`
-		Size        int    `json:"size"`
-	}{contentType, len(params.File)}
-	target, err := call[imageUploadTarget](ctx, s.client, http.MethodPost, "/v1/images/presign", presign, opts)
+	target, err := s.CreateUploadURL(ctx, CreateUploadURLParams{ContentType: contentType, Size: int64(len(params.File))}, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -99,12 +105,15 @@ func (s *ImageService) Upload(ctx context.Context, params UploadImageParams, opt
 		return nil, err
 	}
 
-	create := struct {
-		Key      string `json:"key"`
-		FileName string `json:"file_name,omitempty"`
-	}{target.Key, params.FileName}
+	return s.Add(ctx, AddImageParams{Key: target.Key, FileName: params.FileName}, opts...)
+}
 
-	return call[Image](ctx, s.client, http.MethodPost, "/v1/images", create, opts)
+func (s *ImageService) CreateUploadURL(ctx context.Context, params CreateUploadURLParams, opts ...RequestOption) (*ImageUploadTarget, error) {
+	return call[ImageUploadTarget](ctx, s.client, http.MethodPost, "/v1/images/presign", params, opts)
+}
+
+func (s *ImageService) Add(ctx context.Context, params AddImageParams, opts ...RequestOption) (*Image, error) {
+	return call[Image](ctx, s.client, http.MethodPost, "/v1/images", params, opts)
 }
 
 func (s *ImageService) Get(ctx context.Context, imageID string, opts ...RequestOption) (*Image, error) {

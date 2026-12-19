@@ -59,8 +59,16 @@ type SendCampaignParams struct {
 	ScheduledAt time.Time `json:"scheduled_at,omitzero"`
 }
 
+type CampaignVariant string
+
+const (
+	VariantA CampaignVariant = "a"
+	VariantB CampaignVariant = "b"
+)
+
 type SendTestCampaignParams struct {
-	To []string `json:"to"`
+	To      []string        `json:"to"`
+	Variant CampaignVariant `json:"variant,omitempty"`
 }
 
 type Named struct {

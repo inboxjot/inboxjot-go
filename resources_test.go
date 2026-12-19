@@ -89,6 +89,9 @@ func TestCampaignRoutes(t *testing.T) {
 		{method: "POST", path: "/v1/campaigns/cmp_1/test", body: `{"to":["jane@acme.dev"]}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.SendTest(ctx, "cmp_1", SendTestCampaignParams{To: []string{"jane@acme.dev"}}))
 		}},
+		{method: "POST", path: "/v1/campaigns/cmp_1/test", body: `{"to":["jane@acme.dev"],"variant":"b"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.SendTest(ctx, "cmp_1", SendTestCampaignParams{To: []string{"jane@acme.dev"}, Variant: VariantB}))
+		}},
 		{method: "GET", path: "/v1/campaigns/cmp_1/versions", query: "filter=saved&per_page=5", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.ListVersions(ctx, "cmp_1", ListVersionsParams{Filter: "saved", PerPage: 5}))
 		}},
@@ -178,6 +181,15 @@ func TestImageRoutes(t *testing.T) {
 	checkRoutes(t, []route{
 		{method: "GET", path: "/v1/images", query: "direction=desc&query=logo&type=png", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Images.List(ctx, ListImagesParams{Query: "logo", Type: ImageTypePNG, Direction: "desc"}))
+		}},
+		{method: "POST", path: "/v1/images/presign", body: `{"content_type":"image/png","size":2048}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Images.CreateUploadURL(ctx, CreateUploadURLParams{ContentType: "image/png", Size: 2048}))
+		}},
+		{method: "POST", path: "/v1/images", body: `{"key":"uploads/a.png","file_name":"a.png"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Images.Add(ctx, AddImageParams{Key: "uploads/a.png", FileName: "a.png"}))
+		}},
+		{method: "POST", path: "/v1/images", body: `{"key":"uploads/a.png"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Images.Add(ctx, AddImageParams{Key: "uploads/a.png"}))
 		}},
 		{method: "GET", path: "/v1/images/img_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Images.Get(ctx, "img_1"))
@@ -310,6 +322,12 @@ func TestContactRoutes(t *testing.T) {
 		}},
 		{method: "POST", path: "/v1/contacts/erase", body: `{"email":"jane@acme.dev"}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Contacts.Erase(ctx, EraseContactParams{Email: "jane@acme.dev"}))
+		}},
+		{method: "GET", path: "/v1/contacts/con_1/events", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Contacts.ListEvents(ctx, "con_1", ListContactEventsParams{}))
+		}},
+		{method: "GET", path: "/v1/contacts/jane@acme.dev/events", query: "after=cur_1&event=order.completed&per_page=5", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Contacts.ListEvents(ctx, "jane@acme.dev", ListContactEventsParams{Event: "order.completed", After: "cur_1", PerPage: 5}))
 		}},
 	})
 }
@@ -460,6 +478,31 @@ func TestDecodesDomains(t *testing.T) {
 		"created_at":"2026-10-10T09:00:00.000Z"}],"next_cursor":null,"prev_cursor":null}`)
 	if page.Data[0].PendingRecordKinds[1] != "future" || page.Data[0].VerifiedAt == nil {
 		t.Fatalf("page = %+v", page)
+	}
+}
+
+func TestImageStepsSendAnIdempotencyKey(t *testing.T) {
+	client, requests := startUploadServer(t, 200)
+
+	target, err := client.Images.CreateUploadURL(context.Background(), CreateUploadURLParams{ContentType: "image/png", Size: 11}, WithIdempotencyKey("key_1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target.Key != "uploads/a.png" || !strings.HasSuffix(target.UploadURL, "/r2/uploads/a.png?X-Amz-Signature=sig") {
+		t.Fatalf("target = %+v", target)
+	}
+
+	image, err := client.Images.Add(context.Background(), AddImageParams{Key: target.Key}, WithIdempotencyKey("key_2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if image.ID != "img_1" {
+		t.Fatalf("image = %+v", image)
+	}
+
+	got := requests()
+	if len(got) != 2 || got[0].header.Get("Idempotency-Key") != "key_1" || got[1].header.Get("Idempotency-Key") != "key_2" {
+		t.Fatalf("requests = %+v", got)
 	}
 }
 
@@ -778,6 +821,37 @@ func TestMessageRoutes(t *testing.T) {
 	})
 }
 
+func TestThreadRoutes(t *testing.T) {
+	checkRoutes(t, []route{
+		{method: "GET", path: "/v1/threads", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Threads.List(ctx, ListThreadsParams{}))
+		}},
+		{method: "GET", path: "/v1/threads", query: "before=cur_1&inbox_id=inb_1&per_page=5", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Threads.List(ctx, ListThreadsParams{InboxID: "inb_1", Before: "cur_1", PerPage: 5}))
+		}},
+		{method: "GET", path: "/v1/threads/thr_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Threads.Get(ctx, "thr_1"))
+		}},
+	})
+}
+
+func TestAutomationRoutes(t *testing.T) {
+	checkRoutes(t, []route{
+		{method: "GET", path: "/v1/automations", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Automations.List(ctx, ListAutomationsParams{}))
+		}},
+		{method: "GET", path: "/v1/automations", query: "after=cur_1&direction=asc&per_page=5&query=welcome&sort=name&status=draft%2Con", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Automations.List(ctx, ListAutomationsParams{Query: "welcome", Status: []AutomationStatus{AutomationDraft, AutomationOn}, Sort: "name", Direction: "asc", After: "cur_1", PerPage: 5}))
+		}},
+		{method: "GET", path: "/v1/automations/aut_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Automations.Get(ctx, "aut_1"))
+		}},
+		{method: "POST", path: "/v1/automations/aut_1/status", body: `{"status":"on"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Automations.UpdateStatus(ctx, "aut_1", UpdateAutomationStatusParams{Status: AutomationOn}))
+		}},
+	})
+}
+
 func TestMessageDownloadsReturnTheLink(t *testing.T) {
 	var followed bool
 	files := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -868,5 +942,98 @@ func TestDecodesMessages(t *testing.T) {
 		"created_at":"2026-11-20T09:20:00.000Z","updated_at":"2026-11-20T09:20:00.000Z"}],"prev_cursor":null,"next_cursor":null,"total":1}`)
 	if notes.Total != 1 || notes.Data[0].Author != nil || notes.Data[0].APIKey.Name != "Helpdesk" {
 		t.Fatalf("notes = %+v", notes)
+	}
+}
+
+func TestDecodesThreads(t *testing.T) {
+	page := decode[ThreadPage](t, `{"data":[{"id":"thr_1","inbox_id":null,"subject":"Can I change my plan?","message_count":3,
+		"last_message_at":"2026-11-20T12:04:12.000Z","created_at":"2026-11-20T11:40:02.000Z"}],"prev_cursor":null,"next_cursor":"cur_2","total":7}`)
+	if page.Total != 7 || *page.NextCursor != "cur_2" || page.Data[0].InboxID != nil || page.Data[0].MessageCount != 3 || page.Data[0].LastMessageAt.IsZero() {
+		t.Fatalf("page = %+v", page)
+	}
+
+	detail := decode[ThreadDetail](t, `{"id":"thr_1","inbox_id":"inb_1","subject":"Can I change my plan?","message_count":2,
+		"last_message_at":"2026-11-20T11:51:30.000Z","created_at":"2026-11-20T11:40:02.000Z",
+		"messages":[{"kind":"received","id":"msg_1","from":{"email":"riti@example.com","name":null},"to":["support@acme.dev"],
+			"subject":"Can I change my plan?","text":null,"status":"delivered","at":"2026-11-20T11:40:02.000Z"},
+			{"kind":"sent","id":"eml_1","from":{"email":"support@acme.dev","name":"Support"},"to":["riti@example.com"],
+			"subject":"Re: Can I change my plan?","text":"Sure.","status":"delivered","at":"2026-11-20T11:51:30.000Z"}]}`)
+	if detail.ID != "thr_1" || *detail.InboxID != "inb_1" || detail.Messages[0].Kind != ThreadMessageReceived || detail.Messages[0].From.Name != nil ||
+		detail.Messages[0].Text != nil || detail.Messages[1].Kind != ThreadMessageSent || *detail.Messages[1].Text != "Sure." ||
+		detail.Messages[1].To[0] != "riti@example.com" || detail.Messages[1].At.IsZero() {
+		t.Fatalf("detail = %+v", detail)
+	}
+}
+
+func TestDecodesAutomations(t *testing.T) {
+	page := decode[AutomationPage](t, `{"data":[{"id":"aut_1","name":"Welcome series","description":null,"status":"on",
+		"trigger":{"type":"event","event":"user.created"},"entered_count":120,"active_count":14,"sent_count":118,
+		"turned_on_at":"2026-10-01T12:00:00.000Z","created_at":"2026-09-28T09:00:00.000Z","updated_at":"2026-10-01T12:00:00.000Z",
+		"trigger_label":"user.created"},{"id":"aut_2","status":"archived","trigger":null,"turned_on_at":null,"trigger_label":null}],
+		"next_cursor":"cur_2","prev_cursor":null}`)
+	if page.Data[0].Status != AutomationOn || page.Data[0].Trigger.Type != TriggerEvent || page.Data[0].Trigger.Event != "user.created" ||
+		page.Data[0].Description != nil || page.Data[0].EnteredCount != 120 || *page.Data[0].TriggerLabel != "user.created" ||
+		page.Data[1].Status != "archived" || page.Data[1].Trigger != nil || page.Data[1].TurnedOnAt != nil || *page.NextCursor != "cur_2" {
+		t.Fatalf("page = %+v", page)
+	}
+
+	detail := decode[AutomationDetail](t, `{"id":"aut_1","workspace_id":"ws_1","name":"Welcome series","description":null,"status":"off",
+		"trigger":{"type":"date_property","property":"renews_at","offset_days":-3,"time":"09:00","time_zone":"America/New_York","yearly":true},
+		"steps":{
+			"s1":{"id":"s1","type":"send_email","template_id":"tpl_1","from":"","subject":"","next":"s2"},
+			"s2":{"id":"s2","type":"wait","amount":2,"unit":"days","window":{"days":["mon","tue"],"start":"09:00","end":"17:00","time_zone":"UTC"},"next":"s3"},
+			"s3":{"id":"s3","type":"wait_for_event","paths":[{"event":"order.completed","conditions":null,"next":"s4"}],"timeout_amount":1,"timeout_unit":"hours","on_timeout":"branch","timeout_next":null},
+			"s4":{"id":"s4","type":"check_if","paths":[{"name":"Paid","conditions":{"match":"all","rules":[
+				{"field":"event.order.completed","operator":"at_least","value":{"count":2,"days":30},"filter":{"match":"any","rules":[{"field":"data.total","operator":"greater_than","value":10}]}},
+				{"match":"any","rules":[{"field":"email","operator":"ends_with","value":"@acme.dev"}]}]},"next":"s5"}],"no":null},
+			"s5":{"id":"s5","type":"random_split","paths":[{"percent":60,"next":"s6"},{"percent":40,"next":null}]},
+			"s6":{"id":"s6","type":"update_topic","action":"subscribe","topic_id":"top_1","next":"s7"},
+			"s7":{"id":"s7","type":"track_event","event":"trial.started","data":{"plan":"{{event.plan}}"},"next":null},
+			"s8":{"id":"s8","type":"future_step","next":null}},
+		"first_step_id":"s1","exit":{"events":[{"event":"account.closed","conditions":null}],"conditions":null},"allow_reentry":true,
+		"entered_count":120,"active_count":14,"completed_count":100,"exited_count":6,"sent_count":118,"creator_id":"usr_1",
+		"turned_on_at":null,"created_at":"2026-09-28T09:00:00.000Z","updated_at":"2026-10-14T08:30:00.000Z","trigger_label":null,
+		"templates":[{"id":"tpl_1","name":"Welcome","subject":"Welcome to Acme","from":"Acme <hello@acme.com>","preheader":"Start here."}],
+		"segments":[{"id":"seg_1","name":"Trials","type":"static"}],
+		"step_stats":{"s1":{"waiting":0,"sent":118,"opened":74,"clicked":21,"unsubscribed":1,"yes":0,"no":0,"paths":[]},
+			"s5":{"waiting":0,"sent":0,"opened":0,"clicked":0,"unsubscribed":0,"yes":0,"no":0,"paths":[70,48]}},
+		"problems":[{"step_id":null,"message":"Add a trigger."},{"step_id":"s1","message":"Pick a template."}]}`)
+
+	trigger, steps := detail.Trigger, detail.Steps
+	if detail.ID != "aut_1" || detail.WorkspaceID != "ws_1" || detail.Status != AutomationOff || trigger.Type != TriggerDateProperty ||
+		trigger.Property != "renews_at" || trigger.OffsetDays != -3 || trigger.TimeZone != "America/New_York" || !trigger.Yearly ||
+		*detail.FirstStepID != "s1" || !detail.AllowReentry || detail.CompletedCount != 100 || detail.ExitedCount != 6 ||
+		detail.TurnedOnAt != nil || detail.TriggerLabel != nil || detail.Exit.Events[0].Event != "account.closed" || detail.Exit.Conditions != nil {
+		t.Fatalf("detail = %+v", detail)
+	}
+	if steps["s1"].Type != StepSendEmail || *steps["s1"].TemplateID != "tpl_1" || *steps["s1"].Next != "s2" ||
+		steps["s2"].Amount != 2 || steps["s2"].Unit != WaitDays || steps["s2"].Window.Days[1] != "tue" || steps["s2"].Window.End != "17:00" ||
+		steps["s3"].Paths[0].Event != "order.completed" || steps["s3"].TimeoutUnit != WaitHours || steps["s3"].OnTimeout != TimeoutBranch ||
+		steps["s3"].TimeoutNext != nil || steps["s5"].Paths[0].Percent != 60 || steps["s5"].Paths[1].Next != nil ||
+		steps["s6"].Action != "subscribe" || *steps["s6"].TopicID != "top_1" || steps["s7"].Event != "trial.started" ||
+		steps["s7"].Data["plan"] != "{{event.plan}}" || steps["s8"].Type != "future_step" {
+		t.Fatalf("steps = %+v", steps)
+	}
+
+	check := steps["s4"].Paths[0]
+	rule, group := check.Conditions.Rules[0], check.Conditions.Rules[1]
+	if *check.Name != "Paid" || steps["s4"].No != nil || check.Conditions.Match != SegmentMatchAll || rule.Field != "event.order.completed" ||
+		rule.Operator != OperatorAtLeast || rule.Value.(map[string]any)["count"] != 2.0 || rule.Filter.Rules[0].Field != "data.total" ||
+		group.Match != SegmentMatchAny || group.Rules[0].Operator != OperatorEndsWith || group.Rules[0].Value != "@acme.dev" {
+		t.Fatalf("conditions = %+v", check.Conditions)
+	}
+
+	if detail.Templates[0].Preheader != "Start here." || detail.Segments[0].Type != SegmentStatic || detail.StepStats["s1"].Opened != 74 ||
+		detail.StepStats["s5"].Paths[1] != 48 || detail.Problems[0].StepID != nil || *detail.Problems[1].StepID != "s1" {
+		t.Fatalf("detail = %+v", detail)
+	}
+}
+
+func TestDecodesContactEvents(t *testing.T) {
+	page := decode[ContactEventPage](t, `{"data":[{"id":"8f2c1a9b4d7e6f30","event":"order.completed","properties":{"order_id":"4821","total":49},
+		"source":"api","occurred_at":"2026-11-14T09:30:00.000Z"}],"prev_cursor":null,"next_cursor":"cur_2"}`)
+	if page.Data[0].Event != "order.completed" || page.Data[0].Properties["total"] != 49.0 || page.Data[0].Source != "api" ||
+		page.Data[0].OccurredAt.IsZero() || page.PrevCursor != nil || *page.NextCursor != "cur_2" {
+		t.Fatalf("page = %+v", page)
 	}
 }

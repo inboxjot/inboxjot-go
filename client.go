@@ -39,19 +39,21 @@ func readVersion() string {
 }
 
 type Client struct {
-	Emails    *EmailService
-	Contacts  *ContactService
-	Events    *EventService
-	Campaigns *CampaignService
-	Templates *TemplateService
-	Domains   *DomainService
-	Images    *ImageService
-	Segments  *SegmentService
-	Topics    *TopicService
-	Brands    *BrandService
-	Webhooks  *WebhookService
-	Inboxes   *InboxService
-	Messages  *MessageService
+	Emails      *EmailService
+	Contacts    *ContactService
+	Events      *EventService
+	Campaigns   *CampaignService
+	Automations *AutomationService
+	Templates   *TemplateService
+	Domains     *DomainService
+	Images      *ImageService
+	Segments    *SegmentService
+	Topics      *TopicService
+	Brands      *BrandService
+	Webhooks    *WebhookService
+	Inboxes     *InboxService
+	Messages    *MessageService
+	Threads     *ThreadService
 
 	// A pointer, so fmt prints an address and never the key.
 	apiKey     *string
@@ -109,6 +111,7 @@ func NewClient(apiKey string, opts ...Option) *Client {
 	c.Contacts = &ContactService{c}
 	c.Events = &EventService{c}
 	c.Campaigns = &CampaignService{c}
+	c.Automations = &AutomationService{c}
 	c.Templates = &TemplateService{c}
 	c.Domains = &DomainService{c}
 	c.Images = &ImageService{c}
@@ -118,6 +121,7 @@ func NewClient(apiKey string, opts ...Option) *Client {
 	c.Webhooks = &WebhookService{c}
 	c.Inboxes = &InboxService{c}
 	c.Messages = &MessageService{c}
+	c.Threads = &ThreadService{c}
 
 	return c
 }
