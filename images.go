@@ -82,11 +82,7 @@ func (s *ImageService) List(ctx context.Context, params ListImagesParams, opts .
 }
 
 func (s *ImageService) Upload(ctx context.Context, params UploadImageParams, opts ...RequestOption) (*Image, error) {
-	var config requestConfig
-	for _, opt := range opts {
-		opt(&config)
-	}
-	if config.idempotencyKey != "" {
+	if hasIdempotencyKey(opts) {
 		return nil, errors.New("inboxjot: image uploads do not support an idempotency key")
 	}
 

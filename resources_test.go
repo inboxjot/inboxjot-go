@@ -643,6 +643,38 @@ func TestUploadRefusesIdempotencyKey(t *testing.T) {
 	}
 }
 
+func TestSecretCallsRefuseIdempotencyKey(t *testing.T) {
+	client, requests := startServer(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
+		reply(w, 200, `{}`)
+	})
+	key := WithIdempotencyKey("key_1")
+
+	cases := []struct {
+		want string
+		call func(ctx context.Context) error
+	}{
+		{want: "inboxjot: API key creation does not support an idempotency key", call: func(ctx context.Context) error {
+			return ignore(client.APIKeys.Create(ctx, CreateAPIKeyParams{Name: "Production"}, key))
+		}},
+		{want: "inboxjot: API key rolls do not support an idempotency key", call: func(ctx context.Context) error {
+			return ignore(client.APIKeys.Roll(ctx, "api_1", RollAPIKeyParams{}, key))
+		}},
+		{want: "inboxjot: webhook secret rotations do not support an idempotency key", call: func(ctx context.Context) error {
+			return ignore(client.Webhooks.RotateSecret(ctx, "ep_1", key))
+		}},
+	}
+
+	for _, tc := range cases {
+		err := tc.call(context.Background())
+		if err == nil || err.Error() != tc.want {
+			t.Fatalf("err = %v, want %s", err, tc.want)
+		}
+	}
+	if len(requests()) != 0 {
+		t.Fatalf("sent %d requests", len(requests()))
+	}
+}
+
 func TestUploadRefusesNonImage(t *testing.T) {
 	client, requests := startUploadServer(t, 200)
 

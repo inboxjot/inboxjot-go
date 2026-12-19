@@ -2,6 +2,7 @@ package inboxjot
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"time"
@@ -184,6 +185,10 @@ func (s *APIKeyService) List(ctx context.Context, params ListAPIKeysParams, opts
 }
 
 func (s *APIKeyService) Create(ctx context.Context, params CreateAPIKeyParams, opts ...RequestOption) (*CreatedAPIKey, error) {
+	if hasIdempotencyKey(opts) {
+		return nil, errors.New("inboxjot: API key creation does not support an idempotency key")
+	}
+
 	return call[CreatedAPIKey](ctx, s.client, http.MethodPost, "/v1/api-keys", params, opts)
 }
 
@@ -192,6 +197,10 @@ func (s *APIKeyService) Get(ctx context.Context, keyID string, opts ...RequestOp
 }
 
 func (s *APIKeyService) Roll(ctx context.Context, keyID string, params RollAPIKeyParams, opts ...RequestOption) (*RolledAPIKey, error) {
+	if hasIdempotencyKey(opts) {
+		return nil, errors.New("inboxjot: API key rolls do not support an idempotency key")
+	}
+
 	return call[RolledAPIKey](ctx, s.client, http.MethodPost, buildPath("api-keys", keyID, "roll"), params, opts)
 }
 
