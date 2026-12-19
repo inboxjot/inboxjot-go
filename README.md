@@ -59,11 +59,14 @@ client.Logs.List(ctx, inboxjot.ListLogsParams{Outcome: inboxjot.LogFailed})
 client.Emails.ListEvents(ctx, "eml_...")
 client.Exports.Create(ctx, inboxjot.CreateExportParams{Kind: inboxjot.ExportContacts})
 client.APIKeys.List(ctx, inboxjot.ListAPIKeysParams{Query: "production"})
+client.APIKeys.Create(ctx, inboxjot.CreateAPIKeyParams{Name: "Production", Permission: inboxjot.PermissionSending, ExpiresIn: "90d"})
+client.APIKeys.Roll(ctx, "api_...", inboxjot.RollAPIKeyParams{OldKeyExpiresIn: "24h"})
+client.APIKeys.Delete(ctx, "api_...")
 client.Webhooks.SendTest(ctx, "whk_...")
 client.WebhookDeliveries.Replay(ctx, "whd_...")
 ```
 
-Every method takes a `context.Context`, then path ids, then one params struct, then request options. `Contacts.Get`, `Update`, `Delete` and `ListEvents` take a contact id or the contact's email. Templates, topics and segments can have an `Alias`, such as `welcome-email`, that works anywhere their id does. In update params, `inboxjot.Value(v)` sets a field, `inboxjot.Null[T]()` clears it, and a field you leave out does not change. A filter that takes several values, such as `Status` in `Campaigns.List` or `DomainIDs` in `Stats.Get`, is a slice. In `SendCampaignParams`, `LocalScheduledAt` is a local time without an offset for a send in each contact's time zone, and it wins over `ScheduledAt`. The campaign version methods take `inboxjot.WithVariant(inboxjot.VariantB)` to work on Variant B of an A/B test.
+Every method takes a `context.Context`, then path ids, then one params struct, then request options. `Contacts.Get`, `Update`, `Delete` and `ListEvents` take a contact id or the contact's email. Templates, topics and segments can have an `Alias`, such as `welcome-email`, that works anywhere their id does. In update params, `inboxjot.Value(v)` sets a field, `inboxjot.Null[T]()` clears it, and a field you leave out does not change. A filter that takes several values, such as `Status` in `Campaigns.List` or `DomainIDs` in `Stats.Get`, is a slice. In `SendCampaignParams`, `LocalScheduledAt` is a local time without an offset for a send in each contact's time zone, and it wins over `ScheduledAt`. The campaign version methods take `inboxjot.WithVariant(inboxjot.VariantB)` to work on Variant B of an A/B test. `APIKeys.Create`, `APIKeys.Roll` and `Webhooks.RotateSecret` return a secret only once and take no idempotency key, so they return an error when you pass one.
 
 An image that is already online goes straight into the content as `<img src="https://…">`. To host a PNG, JPEG or GIF of up to 5 MB on Inboxjot, upload it:
 

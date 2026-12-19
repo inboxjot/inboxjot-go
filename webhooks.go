@@ -2,6 +2,7 @@ package inboxjot
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"time"
@@ -147,6 +148,10 @@ func (s *WebhookService) GetSecret(ctx context.Context, endpointID string, opts 
 }
 
 func (s *WebhookService) RotateSecret(ctx context.Context, endpointID string, opts ...RequestOption) (*WebhookSecret, error) {
+	if hasIdempotencyKey(opts) {
+		return nil, errors.New("inboxjot: webhook secret rotations do not support an idempotency key")
+	}
+
 	return call[WebhookSecret](ctx, s.client, http.MethodPost, buildPath("webhooks", endpointID, "secret"), nil, opts)
 }
 

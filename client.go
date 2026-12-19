@@ -156,6 +156,15 @@ func WithIdempotencyKey(key string) RequestOption {
 	}
 }
 
+func hasIdempotencyKey(opts []RequestOption) bool {
+	var config requestConfig
+	for _, opt := range opts {
+		opt(&config)
+	}
+
+	return config.idempotencyKey != ""
+}
+
 // WithIfMatch sends If-Match with an update. The update fails with ErrPreconditionFailed
 // when the template changed after this ETag.
 func WithIfMatch(etag string) RequestOption {
