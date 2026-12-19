@@ -123,6 +123,54 @@ type APIKeyDetail struct {
 	RecentRequests      []APIKeyRecentRequest `json:"recent_requests"`
 }
 
+type CreateAPIKeyParams struct {
+	Name          string           `json:"name"`
+	Permission    APIKeyPermission `json:"permission,omitempty"`
+	Scopes        []APIKeyScope    `json:"scopes,omitempty"`
+	AllowedEvents []string         `json:"allowed_events,omitempty"`
+	DomainID      string           `json:"domain_id,omitempty"`
+	ExpiresIn     string           `json:"expires_in,omitempty"`
+	IPAllowlist   []string         `json:"ip_allowlist,omitempty"`
+}
+
+type RollAPIKeyParams struct {
+	OldKeyExpiresIn string `json:"old_key_expires_in,omitempty"`
+}
+
+type CreatedAPIKey struct {
+	ID                 string           `json:"id"`
+	WorkspaceID        string           `json:"workspace_id"`
+	CreatorID          string           `json:"creator_id"`
+	Name               string           `json:"name"`
+	Prefix             string           `json:"prefix"`
+	ShortToken         string           `json:"short_token"`
+	LongToken          string           `json:"long_token"`
+	Status             APIKeyStatus     `json:"status"`
+	Permission         APIKeyPermission `json:"permission"`
+	Scopes             []APIKeyScope    `json:"scopes"`
+	DomainID           *string          `json:"domain_id"`
+	IPAllowlist        []string         `json:"ip_allowlist"`
+	AllowedEvents      []string         `json:"allowed_events"`
+	SigningSecret      *string          `json:"signing_secret"`
+	ExpiresAt          *time.Time       `json:"expires_at"`
+	PreviousShortToken *string          `json:"previous_short_token"`
+	PreviousLongToken  *string          `json:"previous_long_token"`
+	PreviousExpiresAt  *time.Time       `json:"previous_expires_at"`
+	LastUsedAt         *time.Time       `json:"last_used_at"`
+	CreatedAt          time.Time        `json:"created_at"`
+	UpdatedAt          time.Time        `json:"updated_at"`
+}
+
+type RolledAPIKey struct {
+	ID                string     `json:"id"`
+	Name              string     `json:"name"`
+	Prefix            string     `json:"prefix"`
+	ShortToken        string     `json:"short_token"`
+	LongToken         string     `json:"long_token"`
+	PreviousExpiresAt *time.Time `json:"previous_expires_at"`
+	SigningSecret     *string    `json:"signing_secret"`
+}
+
 type APIKeyService struct {
 	client *Client
 }
@@ -135,6 +183,18 @@ func (s *APIKeyService) List(ctx context.Context, params ListAPIKeysParams, opts
 	return call[APIKeyPage](ctx, s.client, http.MethodGet, withQuery("/v1/api-keys", query), nil, opts)
 }
 
+func (s *APIKeyService) Create(ctx context.Context, params CreateAPIKeyParams, opts ...RequestOption) (*CreatedAPIKey, error) {
+	return call[CreatedAPIKey](ctx, s.client, http.MethodPost, "/v1/api-keys", params, opts)
+}
+
 func (s *APIKeyService) Get(ctx context.Context, keyID string, opts ...RequestOption) (*APIKeyDetail, error) {
 	return call[APIKeyDetail](ctx, s.client, http.MethodGet, buildPath("api-keys", keyID), nil, opts)
+}
+
+func (s *APIKeyService) Roll(ctx context.Context, keyID string, params RollAPIKeyParams, opts ...RequestOption) (*RolledAPIKey, error) {
+	return call[RolledAPIKey](ctx, s.client, http.MethodPost, buildPath("api-keys", keyID, "roll"), params, opts)
+}
+
+func (s *APIKeyService) Delete(ctx context.Context, keyID string, opts ...RequestOption) (*StatusOK, error) {
+	return call[StatusOK](ctx, s.client, http.MethodDelete, buildPath("api-keys", keyID), nil, opts)
 }

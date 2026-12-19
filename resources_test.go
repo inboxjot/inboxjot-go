@@ -1077,8 +1077,19 @@ func TestAPIKeyRoutes(t *testing.T) {
 		{method: "GET", path: "/v1/api-keys", query: "after=cur_1&per_page=5&query=prod", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.APIKeys.List(ctx, ListAPIKeysParams{Query: "prod", After: "cur_1", PerPage: 5}))
 		}},
+		{method: "POST", path: "/v1/api-keys", body: `{"name":"Production","permission":"custom","scopes":["emails:write"],"domain_id":"dom_1","expires_in":"90d","ip_allowlist":["203.0.113.10"]}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.APIKeys.Create(ctx, CreateAPIKeyParams{
+				Name: "Production", Permission: PermissionCustom, Scopes: []APIKeyScope{ScopeEmailsWrite}, DomainID: "dom_1", ExpiresIn: "90d", IPAllowlist: []string{"203.0.113.10"},
+			}))
+		}},
 		{method: "GET", path: "/v1/api-keys/api_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.APIKeys.Get(ctx, "api_1"))
+		}},
+		{method: "POST", path: "/v1/api-keys/api_1/roll", body: `{"old_key_expires_in":"1h"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.APIKeys.Roll(ctx, "api_1", RollAPIKeyParams{OldKeyExpiresIn: "1h"}))
+		}},
+		{method: "DELETE", path: "/v1/api-keys/api_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.APIKeys.Delete(ctx, "api_1"))
 		}},
 	})
 }
@@ -1256,6 +1267,23 @@ func TestDecodesAPIKeys(t *testing.T) {
 		detail.RecentEmails[0].Status != EmailDelivered || detail.RecentEmails[0].To[0] != "suhasinee@example.com" ||
 		detail.RecentRequests[0].DurationMs != 48 || detail.RecentRequests[0].IPAddress != "203.0.113.10" || detail.RecentRequests[0].OccurredAt.IsZero() {
 		t.Fatalf("detail = %+v", detail)
+	}
+
+	created := decode[CreatedAPIKey](t, `{"id":"api_1","workspace_id":"ws_1","creator_id":"usr_1","name":"Browser","prefix":"ibx","short_token":"Q2pX7aN4",
+		"long_token":"MfKQ9r1GKG3tZ8vQ2pX7aN4b","status":"active","permission":"tracking","scopes":[],"domain_id":null,"ip_allowlist":["203.0.113.10"],
+		"allowed_events":["order.completed"],"signing_secret":"sig_abc","expires_at":"2027-01-19T09:00:00.000Z","previous_short_token":null,
+		"previous_long_token":null,"previous_expires_at":null,"last_used_at":null,"created_at":"2026-10-21T09:00:00.000Z","updated_at":"2026-10-21T09:00:00.000Z"}`)
+	if created.LongToken != "MfKQ9r1GKG3tZ8vQ2pX7aN4b" || *created.SigningSecret != "sig_abc" || created.Permission != PermissionTracking ||
+		created.WorkspaceID != "ws_1" || created.CreatorID != "usr_1" || created.AllowedEvents[0] != "order.completed" || created.IPAllowlist[0] != "203.0.113.10" ||
+		created.DomainID != nil || created.ExpiresAt == nil || created.PreviousLongToken != nil || created.LastUsedAt != nil || created.UpdatedAt.IsZero() {
+		t.Fatalf("created = %+v", created)
+	}
+
+	rolled := decode[RolledAPIKey](t, `{"id":"api_1","name":"Production","prefix":"ibx","short_token":"Hk3Lm9Qz","previous_expires_at":"2026-10-21T10:00:00.000Z",
+		"long_token":"Vb7Rt2Wq5Xn8Ys1Za4Pc6Md0","signing_secret":null}`)
+	if rolled.ID != "api_1" || rolled.ShortToken != "Hk3Lm9Qz" || rolled.LongToken != "Vb7Rt2Wq5Xn8Ys1Za4Pc6Md0" || rolled.PreviousExpiresAt == nil ||
+		rolled.SigningSecret != nil {
+		t.Fatalf("rolled = %+v", rolled)
 	}
 }
 
