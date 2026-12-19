@@ -115,8 +115,8 @@ func TestTemplateRoutes(t *testing.T) {
 		{method: "GET", path: "/v1/templates", query: "before=cur_1&query=welcome&sort=updated", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Templates.List(ctx, ListTemplatesParams{Query: "welcome", Sort: "updated", Before: "cur_1"}))
 		}},
-		{method: "POST", path: "/v1/templates", body: `{"name":"Welcome","reply_to":null,"starter_id":"welcome"}`, call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Templates.Create(ctx, CreateTemplateParams{Name: "Welcome", ReplyTo: Null[string](), StarterID: "welcome"}))
+		{method: "POST", path: "/v1/templates", body: `{"name":"Welcome","alias":"welcome-email","reply_to":null,"starter_id":"welcome"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Templates.Create(ctx, CreateTemplateParams{Name: "Welcome", Alias: Value("welcome-email"), ReplyTo: Null[string](), StarterID: "welcome"}))
 		}},
 		{method: "POST", path: "/v1/templates", body: `{"name":"Welcome","editor":"html","html":"Hi","text":null}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Templates.Create(ctx, CreateTemplateParams{Name: "Welcome", Editor: EmailEditorHTML, HTML: Value("Hi"), Text: Null[string]()}))
@@ -126,6 +126,9 @@ func TestTemplateRoutes(t *testing.T) {
 		}},
 		{method: "PATCH", path: "/v1/templates/tpl_1", body: `{"preheader":""}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Templates.Update(ctx, "tpl_1", UpdateTemplateParams{Preheader: Value("")}))
+		}},
+		{method: "PATCH", path: "/v1/templates/welcome-email_v1.2", body: `{"alias":null}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Templates.Update(ctx, "welcome-email_v1.2", UpdateTemplateParams{Alias: Null[string]()}))
 		}},
 		{method: "DELETE", path: "/v1/templates/tpl_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Templates.Delete(ctx, "tpl_1"))
@@ -196,14 +199,17 @@ func TestSegmentRoutes(t *testing.T) {
 		{method: "GET", path: "/v1/segments", query: "query=pro&sort=contacts&type=dynamic", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Segments.List(ctx, ListSegmentsParams{Type: SegmentDynamic, Query: "pro", Sort: "contacts"}))
 		}},
-		{method: "POST", path: "/v1/segments", body: `{"name":"Pro","type":"dynamic","conditions":{"match":"all","rules":[{"field":"plan","operator":"is","value":"pro"},{"field":"email","operator":"is_set"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}}]}}`, call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Segments.Create(ctx, CreateSegmentParams{Name: "Pro", Type: SegmentDynamic, Conditions: conditions}))
+		{method: "POST", path: "/v1/segments", body: `{"name":"Pro","alias":"pro","type":"dynamic","conditions":{"match":"all","rules":[{"field":"plan","operator":"is","value":"pro"},{"field":"email","operator":"is_set"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}}]}}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Segments.Create(ctx, CreateSegmentParams{Name: "Pro", Alias: Value("pro"), Type: SegmentDynamic, Conditions: conditions}))
 		}},
 		{method: "GET", path: "/v1/segments/seg_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Segments.Get(ctx, "seg_1"))
 		}},
 		{method: "PATCH", path: "/v1/segments/seg_1", body: `{"description":null}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Segments.Update(ctx, "seg_1", UpdateSegmentParams{Description: Null[string]()}))
+		}},
+		{method: "PATCH", path: "/v1/segments/pro", body: `{"alias":null}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Segments.Update(ctx, "pro", UpdateSegmentParams{Alias: Null[string]()}))
 		}},
 		{method: "DELETE", path: "/v1/segments/seg_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Segments.Delete(ctx, "seg_1"))
@@ -227,14 +233,17 @@ func TestTopicRoutes(t *testing.T) {
 		{method: "GET", path: "/v1/topics", query: "before=cur_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Topics.List(ctx, PageParams{Before: "cur_1"}))
 		}},
-		{method: "POST", path: "/v1/topics", body: `{"name":"News","brand_id":"brd_1","default_subscribed":false,"visibility":"private"}`, call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Topics.Create(ctx, CreateTopicParams{Name: "News", BrandID: "brd_1", DefaultSubscribed: &enabled, Visibility: TopicPrivate}))
+		{method: "POST", path: "/v1/topics", body: `{"name":"News","alias":"product-updates","brand_id":"brd_1","default_subscribed":false,"visibility":"private"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Topics.Create(ctx, CreateTopicParams{Name: "News", Alias: Value("product-updates"), BrandID: "brd_1", DefaultSubscribed: &enabled, Visibility: TopicPrivate}))
 		}},
 		{method: "GET", path: "/v1/topics/top_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Topics.Get(ctx, "top_1"))
 		}},
 		{method: "PATCH", path: "/v1/topics/top_1", body: `{"sender_name":null,"redirect_url":"https://acme.dev"}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Topics.Update(ctx, "top_1", UpdateTopicParams{SenderName: Null[string](), RedirectURL: Value("https://acme.dev")}))
+		}},
+		{method: "PATCH", path: "/v1/topics/product-updates", body: `{"alias":null}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Topics.Update(ctx, "product-updates", UpdateTopicParams{Alias: Null[string]()}))
 		}},
 		{method: "DELETE", path: "/v1/topics/top_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Topics.Delete(ctx, "top_1"))
@@ -417,17 +426,17 @@ func TestDecodesVersions(t *testing.T) {
 }
 
 func TestDecodesTemplates(t *testing.T) {
-	template := decode[TemplateDetail](t, `{"id":"tpl_1","name":"Welcome","from":"","reply_to":null,"subject":"","preheader":"","editor":"html","html":"","text":"","text_mode":"custom",
+	template := decode[TemplateDetail](t, `{"id":"tpl_1","name":"Welcome","alias":"welcome-email","from":"","reply_to":null,"subject":"","preheader":"","editor":"html","html":"","text":"","text_mode":"custom",
 		"published_version_id":null,"has_unpublished_changes":true,"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z"}`)
-	if template.ReplyTo != nil || template.PublishedVersionID != nil || !template.HasUnpublishedChanges ||
+	if *template.Alias != "welcome-email" || template.ReplyTo != nil || template.PublishedVersionID != nil || !template.HasUnpublishedChanges ||
 		template.Editor != EmailEditorHTML || template.TextMode != TextModeCustom {
 		t.Fatalf("template = %+v", template)
 	}
 
-	page := decode[TemplatePage](t, `{"data":[{"id":"tpl_1","name":"Welcome","from":"","subject":"","preheader":"","stats":{"sent":3,"opened":2,"clicked":1},
+	page := decode[TemplatePage](t, `{"data":[{"id":"tpl_1","name":"Welcome","alias":"welcome-email","from":"","subject":"","preheader":"","stats":{"sent":3,"opened":2,"clicked":1},
 		"used_in":{"count":1,"first":{"id":"cmp_1","name":"Launch"}},"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z"},
-		{"id":"tpl_2","used_in":{"count":0,"first":null}}],"next_cursor":null,"prev_cursor":null}`)
-	if page.Data[0].Stats.Sent != 3 || page.Data[0].UsedIn.First.Name != "Launch" || page.Data[1].UsedIn.First != nil {
+		{"id":"tpl_2","alias":null,"used_in":{"count":0,"first":null}}],"next_cursor":null,"prev_cursor":null}`)
+	if *page.Data[0].Alias != "welcome-email" || page.Data[1].Alias != nil || page.Data[0].Stats.Sent != 3 || page.Data[0].UsedIn.First.Name != "Launch" || page.Data[1].UsedIn.First != nil {
 		t.Fatalf("page = %+v", page)
 	}
 }
@@ -578,18 +587,18 @@ func TestUploadFailure(t *testing.T) {
 }
 
 func TestDecodesSegments(t *testing.T) {
-	segment := decode[Segment](t, `{"id":"seg_1","name":"Pro","description":null,"type":"smart",
+	segment := decode[Segment](t, `{"id":"seg_1","name":"Pro","alias":null,"description":null,"type":"smart",
 		"conditions":{"match":"none","rules":[{"field":"plan","operator":"fuzzy"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}}]},
 		"contact_count":null,"counted_at":null,"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z"}`)
 	if segment.Type != "smart" || segment.Conditions.Match != "none" || segment.Conditions.Rules[0].Operator != "fuzzy" ||
-		segment.Conditions.Rules[0].Value != nil || segment.ContactCount != nil || segment.Description != nil {
+		segment.Conditions.Rules[0].Value != nil || segment.ContactCount != nil || segment.Alias != nil || segment.Description != nil {
 		t.Fatalf("segment = %+v", segment)
 	}
 
-	page := decode[SegmentPage](t, `{"data":[{"id":"seg_1","name":"Pro","description":"Paid","type":"static","contact_count":4,
+	page := decode[SegmentPage](t, `{"data":[{"id":"seg_1","name":"Pro","alias":"pro","description":"Paid","type":"static","contact_count":4,
 		"counted_at":"2026-10-10T09:00:00.000Z","created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z"}],
 		"total":1,"next_cursor":null,"prev_cursor":null}`)
-	if page.Total != 1 || *page.Data[0].ContactCount != 4 || page.Data[0].CountedAt == nil {
+	if page.Total != 1 || *page.Data[0].Alias != "pro" || *page.Data[0].ContactCount != 4 || page.Data[0].CountedAt == nil {
 		t.Fatalf("page = %+v", page)
 	}
 
@@ -605,12 +614,12 @@ func TestDecodesSegments(t *testing.T) {
 }
 
 func TestDecodesTopics(t *testing.T) {
-	page := decode[TopicPage](t, `{"data":[{"id":"top_1","name":"News","description":null,"default_subscribed":true,"visibility":"hidden",
+	page := decode[TopicPage](t, `{"data":[{"id":"top_1","name":"News","alias":"product-updates","description":null,"default_subscribed":true,"visibility":"hidden",
 		"double_opt_in":false,"form_enabled":false,"sender_name":null,"sender_email":null,"redirect_url":null,"is_default":true,"brand_id":"brd_1",
 		"counts":{"subscribed":3,"pending":1,"unsubscribed":0},"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z"}],
 		"next_cursor":null,"prev_cursor":null}`)
 	topic := page.Data[0]
-	if topic.Visibility != "hidden" || topic.Description != nil || topic.Counts.Pending != 1 || !topic.IsDefault || *topic.BrandID != "brd_1" {
+	if *topic.Alias != "product-updates" || topic.Visibility != "hidden" || topic.Description != nil || topic.Counts.Pending != 1 || !topic.IsDefault || *topic.BrandID != "brd_1" {
 		t.Fatalf("topic = %+v", topic)
 	}
 }
