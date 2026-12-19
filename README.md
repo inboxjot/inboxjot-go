@@ -42,13 +42,28 @@ client.Contacts.ListEvents(ctx, "jane@example.com", inboxjot.ListContactEventsPa
 client.Events.Send(ctx, inboxjot.SendEventParams{Event: "signed_up", Email: "jane@example.com"})
 
 client.Campaigns.Send(ctx, "cmp_...", inboxjot.SendCampaignParams{ScheduledAt: time.Now().Add(24 * time.Hour)})
+client.Campaigns.Send(ctx, "cmp_...", inboxjot.SendCampaignParams{Gradual: &inboxjot.GradualSendParams{FirstDay: 500, Growth: inboxjot.Growth150}})
+client.Campaigns.Send(ctx, "cmp_...", inboxjot.SendCampaignParams{LocalScheduledAt: "2026-10-22T09:00", SendInContactTimeZone: true, TimeZone: "America/New_York"})
+client.Campaigns.Update(ctx, "cmp_...", inboxjot.CampaignParams{UTM: inboxjot.Value(inboxjot.UTMParams{Campaign: "spring_sale"}), ABTest: inboxjot.Null[inboxjot.ABTestParams]()})
+client.Campaigns.ListVersions(ctx, "cmp_...", inboxjot.ListVersionsParams{}, inboxjot.WithVariant(inboxjot.VariantB))
 client.Campaigns.SendTest(ctx, "cmp_...", inboxjot.SendTestCampaignParams{To: []string{"jane@example.com"}, Variant: inboxjot.VariantB})
+client.Campaigns.Pause(ctx, "cmp_...")
+client.Campaigns.PickABTestWinner(ctx, "cmp_...", inboxjot.PickABTestWinnerParams{Variant: inboxjot.VariantB})
 client.Automations.UpdateStatus(ctx, "aut_...", inboxjot.UpdateAutomationStatusParams{Status: inboxjot.AutomationOn})
 client.Templates.Publish(ctx, "tpl_...")
 client.Segments.AddMembers(ctx, "seg_...", inboxjot.AddSegmentMembersParams{ContactIDs: []string{"con_..."}})
+
+client.Suppressions.Create(ctx, inboxjot.CreateSuppressionsParams{Emails: []string{"jane@example.com"}})
+client.Stats.Get(ctx, inboxjot.GetStatsParams{From: "2026-11-01", To: "2026-11-30", DomainIDs: []string{"dom_..."}})
+client.Logs.List(ctx, inboxjot.ListLogsParams{Outcome: inboxjot.LogFailed})
+client.Emails.ListEvents(ctx, "eml_...")
+client.Exports.Create(ctx, inboxjot.CreateExportParams{Kind: inboxjot.ExportContacts})
+client.APIKeys.List(ctx, inboxjot.ListAPIKeysParams{Query: "production"})
+client.Webhooks.SendTest(ctx, "whk_...")
+client.WebhookDeliveries.Replay(ctx, "whd_...")
 ```
 
-Every method takes a `context.Context`, then path ids, then one params struct, then request options. `Contacts.Get`, `Update`, `Delete` and `ListEvents` take a contact id or the contact's email. Templates, topics and segments can have an `Alias`, such as `welcome-email`, that works anywhere their id does. In update params, `inboxjot.Value(v)` sets a field, `inboxjot.Null[T]()` clears it, and a field you leave out does not change.
+Every method takes a `context.Context`, then path ids, then one params struct, then request options. `Contacts.Get`, `Update`, `Delete` and `ListEvents` take a contact id or the contact's email. Templates, topics and segments can have an `Alias`, such as `welcome-email`, that works anywhere their id does. In update params, `inboxjot.Value(v)` sets a field, `inboxjot.Null[T]()` clears it, and a field you leave out does not change. A filter that takes several values, such as `Status` in `Campaigns.List` or `DomainIDs` in `Stats.Get`, is a slice. In `SendCampaignParams`, `LocalScheduledAt` is a local time without an offset for a send in each contact's time zone, and it wins over `ScheduledAt`. The campaign version methods take `inboxjot.WithVariant(inboxjot.VariantB)` to work on Variant B of an A/B test.
 
 An image that is already online goes straight into the content as `<img src="https://…">`. To host a PNG, JPEG or GIF of up to 5 MB on Inboxjot, upload it:
 
@@ -59,7 +74,9 @@ image, err := client.Images.Upload(ctx, inboxjot.UploadImageParams{File: file, F
 
 `Upload` runs three steps. To send the file yourself, call `Images.CreateUploadURL`, `PUT` the file to the `UploadURL`, then call `Images.Add` with the `Key`.
 
-The client covers the whole public API: `Emails`, `Contacts`, `Events`, `Campaigns`, `Automations`, `Templates`, `Domains`, `Images`, `Segments`, `Topics`, `Brands`, `Webhooks`, `Inboxes`, `Messages` and `Threads`. The [API reference](https://inboxjot.com/docs) lists every endpoint and field.
+To import contacts from a CSV file, call `ContactImports.CreateUploadURL`, `PUT` the file to the `UploadURL`, then call `ContactImports.Create` with the `Key` as `FileKey`. `ContactImports.List`, `ContactProperties.List` and `Exports.List` have no pages and return a slice.
+
+The client covers the whole public API: `Emails`, `Contacts`, `ContactImports`, `ContactProperties`, `Events`, `Campaigns`, `Automations`, `Templates`, `Domains`, `Images`, `Segments`, `Topics`, `Brands`, `Suppressions`, `Webhooks`, `WebhookDeliveries`, `Inboxes`, `Messages`, `Threads`, `APIKeys`, `Logs`, `Stats` and `Exports`. The [API reference](https://inboxjot.com/docs) lists every endpoint and field.
 
 ### Receive Email
 
@@ -121,7 +138,7 @@ Pass an idempotency key as a request option:
 client.Emails.Send(ctx, email, inboxjot.WithIdempotencyKey("welcome-"+userID))
 ```
 
-The client retries with exponential backoff and honors `Retry-After`. A `429` always retries. A `5xx`, a timeout or a network error retries only for a `GET`, a `DELETE` or a request with an idempotency key, so an email is never sent twice. A `Retry-After` over 60 seconds, such as the daily sending limit, goes straight to the caller. `Images.Upload` refuses an idempotency key, because each attempt gets a new upload URL.
+The client retries with exponential backoff and honors `Retry-After`. A `429` always retries. A `5xx`, a timeout or a network error retries only for a `GET`, a `DELETE` or a request with an idempotency key, so an email is never sent twice. A `Retry-After` over 60 seconds, such as the daily sending limit, goes straight to the caller. `Images.Upload` refuses an idempotency key, because each attempt gets a new upload URL. `Webhooks.RotateSecret` refuses one too, because the API does not store a response that holds a secret.
 
 ### Errors
 

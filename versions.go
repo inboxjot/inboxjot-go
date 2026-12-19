@@ -59,8 +59,10 @@ type DocumentVersionDetail struct {
 	ReplyTo   *string        `json:"reply_to"`
 	Subject   string         `json:"subject"`
 	Preheader string         `json:"preheader"`
+	Editor    EmailEditor    `json:"editor"`
 	HTML      string         `json:"html"`
 	Text      string         `json:"text"`
+	TextMode  TextMode       `json:"text_mode"`
 	Content   map[string]any `json:"content"`
 }
 

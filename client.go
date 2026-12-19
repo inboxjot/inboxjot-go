@@ -39,21 +39,29 @@ func readVersion() string {
 }
 
 type Client struct {
-	Emails      *EmailService
-	Contacts    *ContactService
-	Events      *EventService
-	Campaigns   *CampaignService
-	Automations *AutomationService
-	Templates   *TemplateService
-	Domains     *DomainService
-	Images      *ImageService
-	Segments    *SegmentService
-	Topics      *TopicService
-	Brands      *BrandService
-	Webhooks    *WebhookService
-	Inboxes     *InboxService
-	Messages    *MessageService
-	Threads     *ThreadService
+	Emails            *EmailService
+	Contacts          *ContactService
+	ContactImports    *ContactImportService
+	ContactProperties *ContactPropertyService
+	Events            *EventService
+	Campaigns         *CampaignService
+	Automations       *AutomationService
+	Templates         *TemplateService
+	Domains           *DomainService
+	Images            *ImageService
+	Segments          *SegmentService
+	Topics            *TopicService
+	Brands            *BrandService
+	Suppressions      *SuppressionService
+	Webhooks          *WebhookService
+	WebhookDeliveries *WebhookDeliveryService
+	Inboxes           *InboxService
+	Messages          *MessageService
+	Threads           *ThreadService
+	APIKeys           *APIKeyService
+	Logs              *LogService
+	Stats             *StatsService
+	Exports           *ExportService
 
 	// A pointer, so fmt prints an address and never the key.
 	apiKey     *string
@@ -109,6 +117,8 @@ func NewClient(apiKey string, opts ...Option) *Client {
 
 	c.Emails = &EmailService{c}
 	c.Contacts = &ContactService{c}
+	c.ContactImports = &ContactImportService{c}
+	c.ContactProperties = &ContactPropertyService{c}
 	c.Events = &EventService{c}
 	c.Campaigns = &CampaignService{c}
 	c.Automations = &AutomationService{c}
@@ -118,10 +128,16 @@ func NewClient(apiKey string, opts ...Option) *Client {
 	c.Segments = &SegmentService{c}
 	c.Topics = &TopicService{c}
 	c.Brands = &BrandService{c}
+	c.Suppressions = &SuppressionService{c}
 	c.Webhooks = &WebhookService{c}
+	c.WebhookDeliveries = &WebhookDeliveryService{c}
 	c.Inboxes = &InboxService{c}
 	c.Messages = &MessageService{c}
 	c.Threads = &ThreadService{c}
+	c.APIKeys = &APIKeyService{c}
+	c.Logs = &LogService{c}
+	c.Stats = &StatsService{c}
+	c.Exports = &ExportService{c}
 
 	return c
 }
@@ -131,6 +147,7 @@ type RequestOption func(*requestConfig)
 type requestConfig struct {
 	idempotencyKey string
 	ifMatch        string
+	variant        CampaignVariant
 }
 
 func WithIdempotencyKey(key string) RequestOption {
@@ -144,6 +161,14 @@ func WithIdempotencyKey(key string) RequestOption {
 func WithIfMatch(etag string) RequestOption {
 	return func(config *requestConfig) {
 		config.ifMatch = etag
+	}
+}
+
+// WithVariant picks the variant of an A/B test that a campaign version call reads or changes.
+// Without it, the call works on the campaign itself, which is VariantA.
+func WithVariant(variant CampaignVariant) RequestOption {
+	return func(config *requestConfig) {
+		config.variant = variant
 	}
 }
 
@@ -294,6 +319,30 @@ func call[T any](ctx context.Context, c *Client, method, path string, body any, 
 	}
 
 	return out, nil
+}
+
+func callList[T any](ctx context.Context, c *Client, method, path string, opts []RequestOption) ([]T, error) {
+	var out []T
+
+	err := c.do(ctx, method, path, nil, &out, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	return out, nil
+}
+
+// The response of this request holds a secret, so the API does not store it for a retry.
+func callWithoutIdempotencyKey[T any](ctx context.Context, c *Client, path string, body any, opts []RequestOption) (*T, error) {
+	var config requestConfig
+	for _, opt := range opts {
+		opt(&config)
+	}
+	if config.idempotencyKey != "" {
+		return nil, errors.New("inboxjot: this request does not support an idempotency key")
+	}
+
+	return call[T](ctx, c, http.MethodPost, path, body, opts)
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any, opts []RequestOption) error {
