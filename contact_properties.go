@@ -2,7 +2,6 @@ package inboxjot
 
 import (
 	"context"
-	"net/http"
 	"time"
 )
 
@@ -32,5 +31,5 @@ type ContactPropertyService struct {
 }
 
 func (s *ContactPropertyService) List(ctx context.Context, opts ...RequestOption) ([]ContactProperty, error) {
-	return callList[ContactProperty](ctx, s.client, http.MethodGet, "/v1/contact-properties", opts)
+	return callList[ContactProperty](ctx, s.client, "/v1/contact-properties", opts)
 }

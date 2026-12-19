@@ -138,7 +138,7 @@ Pass an idempotency key as a request option:
 client.Emails.Send(ctx, email, inboxjot.WithIdempotencyKey("welcome-"+userID))
 ```
 
-The client retries with exponential backoff and honors `Retry-After`. A `429` always retries. A `5xx`, a timeout or a network error retries only for a `GET`, a `DELETE` or a request with an idempotency key, so an email is never sent twice. A `Retry-After` over 60 seconds, such as the daily sending limit, goes straight to the caller. `Images.Upload` refuses an idempotency key, because each attempt gets a new upload URL. `Webhooks.RotateSecret` refuses one too, because the API does not store a response that holds a secret.
+The client retries with exponential backoff and honors `Retry-After`. A `429` always retries. A `5xx`, a timeout or a network error retries only for a `GET`, a `DELETE` or a request with an idempotency key, so an email is never sent twice. A `Retry-After` over 60 seconds, such as the daily sending limit, goes straight to the caller. `Images.Upload` refuses an idempotency key, because each attempt gets a new upload URL.
 
 ### Errors
 

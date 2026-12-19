@@ -71,7 +71,7 @@ type ExportService struct {
 }
 
 func (s *ExportService) List(ctx context.Context, opts ...RequestOption) ([]Export, error) {
-	return callList[Export](ctx, s.client, http.MethodGet, "/v1/exports", opts)
+	return callList[Export](ctx, s.client, "/v1/exports", opts)
 }
 
 func (s *ExportService) Create(ctx context.Context, params CreateExportParams, opts ...RequestOption) (*Export, error) {

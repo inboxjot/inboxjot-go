@@ -147,7 +147,7 @@ func (s *WebhookService) GetSecret(ctx context.Context, endpointID string, opts 
 }
 
 func (s *WebhookService) RotateSecret(ctx context.Context, endpointID string, opts ...RequestOption) (*WebhookSecret, error) {
-	return callWithoutIdempotencyKey[WebhookSecret](ctx, s.client, buildPath("webhooks", endpointID, "secret"), nil, opts)
+	return call[WebhookSecret](ctx, s.client, http.MethodPost, buildPath("webhooks", endpointID, "secret"), nil, opts)
 }
 
 func (s *WebhookService) SendTest(ctx context.Context, endpointID string, opts ...RequestOption) (*QueuedWebhookDelivery, error) {

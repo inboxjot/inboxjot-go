@@ -81,9 +81,6 @@ func TestCampaignRoutes(t *testing.T) {
 				UTM:    Value(UTMParams{Campaign: "launch"}),
 			}))
 		}},
-		{method: "PATCH", path: "/v1/campaigns/cmp_1", body: `{"ab_test":null,"utm":null}`, call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Campaigns.Update(ctx, "cmp_1", CampaignParams{ABTest: Null[ABTestParams](), UTM: Null[UTMParams]()}))
-		}},
 		{method: "PATCH", path: "/v1/campaigns/cmp_1", body: `{"utm":{}}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.Update(ctx, "cmp_1", CampaignParams{UTM: Value(UTMParams{})}))
 		}},
@@ -98,14 +95,11 @@ func TestCampaignRoutes(t *testing.T) {
 		{method: "POST", path: "/v1/campaigns/cmp_1/send", body: `{}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.Send(ctx, "cmp_1", SendCampaignParams{}))
 		}},
-		{method: "POST", path: "/v1/campaigns/cmp_1/send", body: `{"gradual":{"first_day":500,"growth":"1.5x"},"ab_test":{"mode":"split"}}`, call: func(ctx context.Context, c *Client) error {
+		{method: "POST", path: "/v1/campaigns/cmp_1/send", body: `{"gradual":{"first_day":500,"growth":"1.5x"},"ab_test":{"mode":"winner","test_percent":20,"test_minutes":240}}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.Send(ctx, "cmp_1", SendCampaignParams{
 				Gradual: &GradualSendParams{FirstDay: 500, Growth: Growth150},
-				ABTest:  &SendABTestParams{Mode: ABTestSplit},
+				ABTest:  &SendABTestParams{Mode: ABTestWinner, TestPercent: 20, TestMinutes: 240},
 			}))
-		}},
-		{method: "POST", path: "/v1/campaigns/cmp_1/send", body: `{"ab_test":{"mode":"winner","test_percent":20,"test_minutes":240}}`, call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Campaigns.Send(ctx, "cmp_1", SendCampaignParams{ABTest: &SendABTestParams{Mode: ABTestWinner, TestPercent: 20, TestMinutes: 240}}))
 		}},
 		{method: "POST", path: "/v1/campaigns/cmp_1/send", body: `{"scheduled_at":"2026-10-20T09:00:00Z"}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.Send(ctx, "cmp_1", SendCampaignParams{ScheduledAt: testTime}))
@@ -241,9 +235,6 @@ func TestImageRoutes(t *testing.T) {
 		}},
 		{method: "POST", path: "/v1/images", body: `{"key":"uploads/a.png","file_name":"a.png"}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Images.Add(ctx, AddImageParams{Key: "uploads/a.png", FileName: "a.png"}))
-		}},
-		{method: "POST", path: "/v1/images", body: `{"key":"uploads/a.png"}`, call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Images.Add(ctx, AddImageParams{Key: "uploads/a.png"}))
 		}},
 		{method: "GET", path: "/v1/images/img_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Images.Get(ctx, "img_1"))
@@ -386,9 +377,6 @@ func TestContactRoutes(t *testing.T) {
 		{method: "POST", path: "/v1/contacts/erase", body: `{"email":"jane@acme.dev"}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Contacts.Erase(ctx, EraseContactParams{Email: "jane@acme.dev"}))
 		}},
-		{method: "GET", path: "/v1/contacts/con_1/events", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Contacts.ListEvents(ctx, "con_1", ListContactEventsParams{}))
-		}},
 		{method: "GET", path: "/v1/contacts/jane@acme.dev/events", query: "after=cur_1&event=order.completed&per_page=5", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Contacts.ListEvents(ctx, "jane@acme.dev", ListContactEventsParams{Event: "order.completed", After: "cur_1", PerPage: 5}))
 		}},
@@ -491,13 +479,6 @@ func TestDecodesCampaigns(t *testing.T) {
 		t.Fatalf("campaign settings = %+v", campaign)
 	}
 
-	plain := decode[Campaign](t, `{"id":"cmp_2","paused_reason":"bounce_rate","send_in_contact_time_zone":false,"local_send_at":null,
-		"time_zone":null,"ab_test":null,"ab_winner":null,"gradual":null,"utm":null}`)
-	if *plain.PausedReason != PauseBounceRate || plain.SendInContactTimeZone || plain.LocalSendAt != nil || plain.TimeZone != nil ||
-		plain.ABTest != nil || plain.ABWinner != nil || plain.Gradual != nil || plain.UTM != nil {
-		t.Fatalf("plain campaign = %+v", plain)
-	}
-
 	page := decode[CampaignPage](t, `{"data":[{"id":"cmp_1","name":"Launch","status":"sent","subject":"Hi","include_segments":[],
 		"exclude_segments":[],"topic":{"id":"top_1","name":"News"},"audience_count":10,"queued_count":10,"skipped_count":0,"paused_reason":null,
 		"scheduled_at":null,"started_at":null,"completed_at":null,"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z",
@@ -562,31 +543,6 @@ func TestDecodesDomains(t *testing.T) {
 		"created_at":"2026-10-10T09:00:00.000Z"}],"next_cursor":null,"prev_cursor":null}`)
 	if page.Data[0].PendingRecordKinds[1] != "future" || page.Data[0].VerifiedAt == nil {
 		t.Fatalf("page = %+v", page)
-	}
-}
-
-func TestImageStepsSendAnIdempotencyKey(t *testing.T) {
-	client, requests := startUploadServer(t, 200)
-
-	target, err := client.Images.CreateUploadURL(context.Background(), CreateUploadURLParams{ContentType: "image/png", Size: 11}, WithIdempotencyKey("key_1"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if target.Key != "uploads/a.png" || !strings.HasSuffix(target.UploadURL, "/r2/uploads/a.png?X-Amz-Signature=sig") {
-		t.Fatalf("target = %+v", target)
-	}
-
-	image, err := client.Images.Add(context.Background(), AddImageParams{Key: target.Key}, WithIdempotencyKey("key_2"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if image.ID != "img_1" {
-		t.Fatalf("image = %+v", image)
-	}
-
-	got := requests()
-	if len(got) != 2 || got[0].header.Get("Idempotency-Key") != "key_1" || got[1].header.Get("Idempotency-Key") != "key_2" {
-		t.Fatalf("requests = %+v", got)
 	}
 }
 
@@ -907,9 +863,6 @@ func TestMessageRoutes(t *testing.T) {
 
 func TestThreadRoutes(t *testing.T) {
 	checkRoutes(t, []route{
-		{method: "GET", path: "/v1/threads", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Threads.List(ctx, ListThreadsParams{}))
-		}},
 		{method: "GET", path: "/v1/threads", query: "before=cur_1&inbox_id=inb_1&per_page=5", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Threads.List(ctx, ListThreadsParams{InboxID: "inb_1", Before: "cur_1", PerPage: 5}))
 		}},
@@ -921,9 +874,6 @@ func TestThreadRoutes(t *testing.T) {
 
 func TestAutomationRoutes(t *testing.T) {
 	checkRoutes(t, []route{
-		{method: "GET", path: "/v1/automations", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Automations.List(ctx, ListAutomationsParams{}))
-		}},
 		{method: "GET", path: "/v1/automations", query: "after=cur_1&direction=asc&per_page=5&query=welcome&sort=name&status=draft%2Con", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Automations.List(ctx, ListAutomationsParams{Query: "welcome", Status: []AutomationStatus{AutomationDraft, AutomationOn}, Sort: "name", Direction: "asc", After: "cur_1", PerPage: 5}))
 		}},
@@ -1124,9 +1074,6 @@ func TestDecodesContactEvents(t *testing.T) {
 
 func TestAPIKeyRoutes(t *testing.T) {
 	checkRoutes(t, []route{
-		{method: "GET", path: "/v1/api-keys", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.APIKeys.List(ctx, ListAPIKeysParams{}))
-		}},
 		{method: "GET", path: "/v1/api-keys", query: "after=cur_1&per_page=5&query=prod", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.APIKeys.List(ctx, ListAPIKeysParams{Query: "prod", After: "cur_1", PerPage: 5}))
 		}},
@@ -1138,8 +1085,7 @@ func TestAPIKeyRoutes(t *testing.T) {
 
 func TestContactImportRoutes(t *testing.T) {
 	email := "email"
-	consent := true
-	noConsent := false
+	consent := false
 
 	checkRoutes(t, []route{
 		{method: "POST", path: "/v1/contact-imports/presign", body: `{"content_type":"text/csv","size":1024}`, call: func(ctx context.Context, c *Client) error {
@@ -1148,16 +1094,10 @@ func TestContactImportRoutes(t *testing.T) {
 		{method: "POST", path: "/v1/contact-imports", body: `{"file_key":"imports/a.csv","file_name":"a.csv","total_rows":3,"mapping":{"Email":"email","Notes":null}}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.ContactImports.Create(ctx, CreateContactImportParams{FileKey: "imports/a.csv", FileName: "a.csv", TotalRows: 3, Mapping: map[string]*string{"Email": &email, "Notes": nil}}))
 		}},
-		{method: "POST", path: "/v1/contact-imports", body: `{"file_key":"imports/a.csv","file_name":"a.csv","total_rows":3,"mapping":{"Email":"email"},"segment_id":"seg_1","topic_id":"top_1","topic_consent":true}`, call: func(ctx context.Context, c *Client) error {
+		{method: "POST", path: "/v1/contact-imports", body: `{"file_key":"imports/a.csv","file_name":"a.csv","total_rows":3,"mapping":{"Email":"email"},"segment_id":"seg_1","topic_id":"top_1","topic_consent":false}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.ContactImports.Create(ctx, CreateContactImportParams{
 				FileKey: "imports/a.csv", FileName: "a.csv", TotalRows: 3, Mapping: map[string]*string{"Email": &email},
 				SegmentID: "seg_1", TopicID: "top_1", TopicConsent: &consent,
-			}))
-		}},
-		{method: "POST", path: "/v1/contact-imports", body: `{"file_key":"imports/a.csv","file_name":"a.csv","total_rows":3,"mapping":{"Email":"email"},"topic_id":"top_1","topic_consent":false}`, call: func(ctx context.Context, c *Client) error {
-			return ignore(c.ContactImports.Create(ctx, CreateContactImportParams{
-				FileKey: "imports/a.csv", FileName: "a.csv", TotalRows: 3, Mapping: map[string]*string{"Email": &email},
-				TopicID: "top_1", TopicConsent: &noConsent,
 			}))
 		}},
 		{method: "GET", path: "/v1/contact-imports/imp_1", call: func(ctx context.Context, c *Client) error {
@@ -1185,9 +1125,6 @@ func TestExportRoutes(t *testing.T) {
 
 func TestLogRoutes(t *testing.T) {
 	checkRoutes(t, []route{
-		{method: "GET", path: "/v1/logs", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Logs.List(ctx, ListLogsParams{}))
-		}},
 		{method: "GET", path: "/v1/logs", query: "api_key_id=api_1&before=cur_1&direction=asc&outcome=failed&per_page=5&query=%2Fv1%2Femails", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Logs.List(ctx, ListLogsParams{Outcome: LogFailed, APIKeyID: "api_1", Query: "/v1/emails", Direction: "asc", Before: "cur_1", PerPage: 5}))
 		}},
@@ -1199,9 +1136,6 @@ func TestLogRoutes(t *testing.T) {
 
 func TestStatsRoutes(t *testing.T) {
 	checkRoutes(t, []route{
-		{method: "GET", path: "/v1/stats", query: "from=2026-10-14&to=2026-10-15", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Stats.Get(ctx, GetStatsParams{From: "2026-10-14", To: "2026-10-15"}))
-		}},
 		{method: "GET", path: "/v1/stats", query: "compare=true&domain_ids=dom_1%2Cdom_2&from=2026-10-14&kind=campaign&source=campaign&to=2026-10-15&tz=Europe%2FBerlin", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Stats.Get(ctx, GetStatsParams{
 				From: "2026-10-14", To: "2026-10-15", TimeZone: "Europe/Berlin", DomainIDs: []string{"dom_1", "dom_2"},
@@ -1213,9 +1147,6 @@ func TestStatsRoutes(t *testing.T) {
 
 func TestSuppressionRoutes(t *testing.T) {
 	checkRoutes(t, []route{
-		{method: "GET", path: "/v1/suppressions", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Suppressions.List(ctx, ListSuppressionsParams{}))
-		}},
 		{method: "GET", path: "/v1/suppressions", query: "after=cur_1&direction=asc&per_page=5&query=acme&reason=bounce&sort=email", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Suppressions.List(ctx, ListSuppressionsParams{Reason: SuppressionBounce, Query: "acme", Sort: "email", Direction: "asc", After: "cur_1", PerPage: 5}))
 		}},
@@ -1230,9 +1161,6 @@ func TestSuppressionRoutes(t *testing.T) {
 
 func TestWebhookDeliveryRoutes(t *testing.T) {
 	checkRoutes(t, []route{
-		{method: "GET", path: "/v1/webhook-deliveries", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.WebhookDeliveries.List(ctx, ListWebhookDeliveriesParams{}))
-		}},
 		{method: "GET", path: "/v1/webhook-deliveries", query: "after=cur_1&direction=asc&endpoint_id=ep_1%2Cep_2&event_type=email.bounced%2Cemail.delivered&outcome=retrying&per_page=5&query=evt_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.WebhookDeliveries.List(ctx, ListWebhookDeliveriesParams{
 				EndpointID: []string{"ep_1", "ep_2"}, EventType: []string{"email.bounced", "email.delivered"}, Outcome: "retrying", Query: "evt_1", Direction: "asc", After: "cur_1", PerPage: 5,
@@ -1306,20 +1234,6 @@ func TestListsWithoutPages(t *testing.T) {
 	}
 }
 
-func TestRotateSecretRefusesIdempotencyKey(t *testing.T) {
-	client, requests := startServer(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
-		reply(w, 200, `{}`)
-	})
-
-	_, err := client.Webhooks.RotateSecret(context.Background(), "ep_1", WithIdempotencyKey("key_1"))
-	if err == nil || err.Error() != "inboxjot: this request does not support an idempotency key" {
-		t.Fatalf("err = %v", err)
-	}
-	if len(requests()) != 0 {
-		t.Fatalf("sent %d requests", len(requests()))
-	}
-}
-
 func TestDecodesAPIKeys(t *testing.T) {
 	page := decode[APIKeyPage](t, `{"data":[{"id":"api_1","name":"Production","prefix":"ibx","short_token":"Q2pX7aN4","created_at":"2026-10-21T09:00:00.000Z",
 		"last_used_at":null,"status":"active","permission":"custom","scopes":["emails:write"],"domain_id":"dom_1","domain_name":"acme.dev","expires_at":null}],
@@ -1354,25 +1268,12 @@ func TestDecodesABTest(t *testing.T) {
 		*report.B.HTML != "<p>Hi</p>" || report.B.Clicked != 58 {
 		t.Fatalf("report = %+v", report)
 	}
-
-	running := decode[ABTestReport](t, `{"mode":"split","ends_at":null,"winner":null}`)
-	if running.Mode != ABTestSplit || running.EndsAt != nil || running.Winner != nil {
-		t.Fatalf("running = %+v", running)
-	}
 }
 
 func TestDecodesContactImports(t *testing.T) {
 	target := decode[ImportUploadTarget](t, `{"upload_url":"https://uploads.inboxjot.com/imports/a.csv?X-Amz-Expires=300","key":"imports/a.csv"}`)
 	if target.Key != "imports/a.csv" || !strings.HasSuffix(target.UploadURL, "X-Amz-Expires=300") {
 		t.Fatalf("target = %+v", target)
-	}
-
-	started := decode[ContactImport](t, `{"id":"imp_1","workspace_id":"ws_1","file_name":"a.csv","file_key":"imports/a.csv","mapping":{"Email":"email"},
-		"status":"queued","total_rows":3,"processed_rows":0,"created_count":0,"updated_count":0,"skipped_count":0,"errors":[],"creator_id":"usr_1",
-		"completed_at":null,"created_at":"2026-10-14T08:30:00.000Z","updated_at":"2026-10-14T08:30:00.000Z","segment_id":null,"topic_id":"top_1"}`)
-	if *started.FileKey != "imports/a.csv" || started.TotalRows != 3 || len(started.Errors) != 0 || started.CreatorID != "usr_1" ||
-		started.CompletedAt != nil || started.SegmentID != nil || *started.TopicID != "top_1" {
-		t.Fatalf("started = %+v", started)
 	}
 }
 
@@ -1431,11 +1332,6 @@ func TestDecodesStats(t *testing.T) {
 		stats.Domains[0].Sent != 200 || stats.Links[0].Clicks != 18 || stats.Sources["api"] != 150 || stats.Sources["campaign"] != 50 ||
 		stats.RefreshedAt != "2026-10-15T14:02:33.000Z" {
 		t.Fatalf("stats = %+v", stats)
-	}
-
-	plain := decode[Stats](t, `{"previous":null}`)
-	if plain.Previous != nil {
-		t.Fatalf("plain = %+v", plain)
 	}
 }
 

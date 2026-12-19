@@ -60,7 +60,7 @@ type ContactImportService struct {
 }
 
 func (s *ContactImportService) List(ctx context.Context, opts ...RequestOption) ([]ContactImport, error) {
-	return callList[ContactImport](ctx, s.client, http.MethodGet, "/v1/contact-imports", opts)
+	return callList[ContactImport](ctx, s.client, "/v1/contact-imports", opts)
 }
 
 func (s *ContactImportService) CreateUploadURL(ctx context.Context, params CreateImportUploadURLParams, opts ...RequestOption) (*ImportUploadTarget, error) {

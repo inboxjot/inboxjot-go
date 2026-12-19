@@ -321,28 +321,15 @@ func call[T any](ctx context.Context, c *Client, method, path string, body any, 
 	return out, nil
 }
 
-func callList[T any](ctx context.Context, c *Client, method, path string, opts []RequestOption) ([]T, error) {
+func callList[T any](ctx context.Context, c *Client, path string, opts []RequestOption) ([]T, error) {
 	var out []T
 
-	err := c.do(ctx, method, path, nil, &out, opts)
+	err := c.do(ctx, http.MethodGet, path, nil, &out, opts)
 	if err != nil {
 		return nil, err
 	}
 
 	return out, nil
-}
-
-// The response of this request holds a secret, so the API does not store it for a retry.
-func callWithoutIdempotencyKey[T any](ctx context.Context, c *Client, path string, body any, opts []RequestOption) (*T, error) {
-	var config requestConfig
-	for _, opt := range opts {
-		opt(&config)
-	}
-	if config.idempotencyKey != "" {
-		return nil, errors.New("inboxjot: this request does not support an idempotency key")
-	}
-
-	return call[T](ctx, c, http.MethodPost, path, body, opts)
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any, opts []RequestOption) error {
