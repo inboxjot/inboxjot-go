@@ -26,7 +26,9 @@ const (
 )
 
 type CreateTemplateParams struct {
-	Name      string           `json:"name"`
+	Name string `json:"name"`
+	// Alias is a readable name that works anywhere the template id does.
+	Alias     Nullable[string] `json:"alias,omitzero"`
 	From      Nullable[string] `json:"from,omitzero"`
 	ReplyTo   Nullable[string] `json:"reply_to,omitzero"`
 	Subject   Nullable[string] `json:"subject,omitzero"`
@@ -41,7 +43,9 @@ type CreateTemplateParams struct {
 }
 
 type UpdateTemplateParams struct {
-	Name      Nullable[string] `json:"name,omitzero"`
+	Name Nullable[string] `json:"name,omitzero"`
+	// Alias is a readable name that works anywhere the template id does. Null[string]() clears it.
+	Alias     Nullable[string] `json:"alias,omitzero"`
 	From      Nullable[string] `json:"from,omitzero"`
 	ReplyTo   Nullable[string] `json:"reply_to,omitzero"`
 	Subject   Nullable[string] `json:"subject,omitzero"`
@@ -66,6 +70,7 @@ type ListTemplatesParams struct {
 type TemplateDetail struct {
 	ID                    string      `json:"id"`
 	Name                  string      `json:"name"`
+	Alias                 *string     `json:"alias"`
 	From                  string      `json:"from"`
 	ReplyTo               *string     `json:"reply_to"`
 	Subject               string      `json:"subject"`
@@ -101,6 +106,7 @@ type UsedIn struct {
 type TemplateListItem struct {
 	ID        string        `json:"id"`
 	Name      string        `json:"name"`
+	Alias     *string       `json:"alias"`
 	From      string        `json:"from"`
 	Subject   string        `json:"subject"`
 	Preheader string        `json:"preheader"`

@@ -45,7 +45,7 @@ client.Templates.Publish(ctx, "tpl_...")
 client.Segments.AddMembers(ctx, "seg_...", inboxjot.AddSegmentMembersParams{ContactIDs: []string{"con_..."}})
 ```
 
-Every method takes a `context.Context`, then path ids, then one params struct, then request options. `Contacts.Get`, `Update` and `Delete` take a contact id or the contact's email. In update params, `inboxjot.Value(v)` sets a field, `inboxjot.Null[T]()` clears it, and a field you leave out does not change.
+Every method takes a `context.Context`, then path ids, then one params struct, then request options. `Contacts.Get`, `Update` and `Delete` take a contact id or the contact's email. Templates, topics and segments can have an `Alias`, such as `welcome-email`, that works anywhere their id does. In update params, `inboxjot.Value(v)` sets a field, `inboxjot.Null[T]()` clears it, and a field you leave out does not change.
 
 An image that is already online goes straight into the content as `<img src="https://…">`. To host a PNG, JPEG or GIF of up to 5 MB on Inboxjot, upload it:
 

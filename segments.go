@@ -63,14 +63,18 @@ type SegmentConditions struct {
 }
 
 type CreateSegmentParams struct {
-	Name        string             `json:"name"`
+	Name string `json:"name"`
+	// Alias is a readable name that works anywhere the segment id does.
+	Alias       Nullable[string]   `json:"alias,omitzero"`
 	Description Nullable[string]   `json:"description,omitzero"`
 	Type        SegmentType        `json:"type"`
 	Conditions  *SegmentConditions `json:"conditions,omitempty"`
 }
 
 type UpdateSegmentParams struct {
-	Name        Nullable[string]   `json:"name,omitzero"`
+	Name Nullable[string] `json:"name,omitzero"`
+	// Alias is a readable name that works anywhere the segment id does. Null[string]() clears it.
+	Alias       Nullable[string]   `json:"alias,omitzero"`
 	Description Nullable[string]   `json:"description,omitzero"`
 	Conditions  *SegmentConditions `json:"conditions,omitempty"`
 }
@@ -103,6 +107,7 @@ type RemoveSegmentMembersParams struct {
 type Segment struct {
 	ID           string             `json:"id"`
 	Name         string             `json:"name"`
+	Alias        *string            `json:"alias"`
 	Description  *string            `json:"description"`
 	Type         SegmentType        `json:"type"`
 	Conditions   *SegmentConditions `json:"conditions"`
@@ -115,6 +120,7 @@ type Segment struct {
 type SegmentListItem struct {
 	ID           string      `json:"id"`
 	Name         string      `json:"name"`
+	Alias        *string     `json:"alias"`
 	Description  *string     `json:"description"`
 	Type         SegmentType `json:"type"`
 	ContactCount *int        `json:"contact_count"`

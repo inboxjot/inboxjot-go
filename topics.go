@@ -15,7 +15,9 @@ const (
 )
 
 type CreateTopicParams struct {
-	Name              string           `json:"name"`
+	Name string `json:"name"`
+	// Alias is a readable name that works anywhere the topic id does.
+	Alias             Nullable[string] `json:"alias,omitzero"`
 	BrandID           string           `json:"brand_id,omitempty"`
 	Description       Nullable[string] `json:"description,omitzero"`
 	DefaultSubscribed *bool            `json:"default_subscribed,omitempty"`
@@ -28,7 +30,9 @@ type CreateTopicParams struct {
 }
 
 type UpdateTopicParams struct {
-	Name              Nullable[string] `json:"name,omitzero"`
+	Name Nullable[string] `json:"name,omitzero"`
+	// Alias is a readable name that works anywhere the topic id does. Null[string]() clears it.
+	Alias             Nullable[string] `json:"alias,omitzero"`
 	BrandID           string           `json:"brand_id,omitempty"`
 	Description       Nullable[string] `json:"description,omitzero"`
 	DefaultSubscribed *bool            `json:"default_subscribed,omitempty"`
@@ -49,6 +53,7 @@ type TopicCounts struct {
 type Topic struct {
 	ID                string          `json:"id"`
 	Name              string          `json:"name"`
+	Alias             *string         `json:"alias"`
 	Description       *string         `json:"description"`
 	DefaultSubscribed bool            `json:"default_subscribed"`
 	Visibility        TopicVisibility `json:"visibility"`
