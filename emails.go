@@ -34,6 +34,7 @@ const (
 	SourceMCP        EmailSource = "mcp"
 	SourceCampaign   EmailSource = "campaign"
 	SourceAutomation EmailSource = "automation"
+	SourceForward    EmailSource = "forward"
 )
 
 type Tag struct {
@@ -161,6 +162,38 @@ type AttachmentList struct {
 	Data []Attachment `json:"data"`
 }
 
+type EmailEvent struct {
+	EventID          string    `json:"event_id"`
+	Type             string    `json:"type"`
+	Recipient        string    `json:"recipient"`
+	OccurredAt       time.Time `json:"occurred_at"`
+	UserAgent        string    `json:"user_agent"`
+	IPAddress        string    `json:"ip_address"`
+	Client           string    `json:"client"`
+	Browser          string    `json:"browser"`
+	OS               string    `json:"os"`
+	DeviceType       string    `json:"device_type"`
+	Device           string    `json:"device"`
+	CountryCode      string    `json:"country_code"`
+	Country          string    `json:"country"`
+	Region           string    `json:"region"`
+	City             string    `json:"city"`
+	Latitude         *float64  `json:"latitude"`
+	Longitude        *float64  `json:"longitude"`
+	Link             string    `json:"link"`
+	BounceType       string    `json:"bounce_type"`
+	BounceSub        string    `json:"bounce_sub"`
+	SMTPResponse     string    `json:"smtp_response"`
+	RemoteMTAIP      string    `json:"remote_mta_ip"`
+	ProcessingTimeMs int64     `json:"processing_time_ms"`
+	DiagnosticCode   string    `json:"diagnostic_code"`
+	ErrorMessage     string    `json:"error_message"`
+}
+
+type EmailEventList struct {
+	Data []EmailEvent `json:"data"`
+}
+
 type EmailService struct {
 	client *Client
 }
@@ -212,4 +245,8 @@ func (s *EmailService) GetAttachment(ctx context.Context, emailID, attachmentID 
 	path := buildPath("emails", emailID, "attachments", attachmentID)
 
 	return call[Attachment](ctx, s.client, http.MethodGet, path, nil, opts)
+}
+
+func (s *EmailService) ListEvents(ctx context.Context, emailID string, opts ...RequestOption) (*EmailEventList, error) {
+	return call[EmailEventList](ctx, s.client, http.MethodGet, buildPath("emails", emailID, "events"), nil, opts)
 }

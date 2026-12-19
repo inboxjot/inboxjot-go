@@ -107,6 +107,14 @@ type WebhookEndpointPage struct {
 	PrevCursor *string                   `json:"prev_cursor"`
 }
 
+type WebhookSecret struct {
+	Secret string `json:"secret"`
+}
+
+type QueuedWebhookDelivery struct {
+	DeliveryID string `json:"delivery_id"`
+}
+
 type WebhookService struct {
 	client *Client
 }
@@ -132,4 +140,16 @@ func (s *WebhookService) Update(ctx context.Context, endpointID string, params U
 
 func (s *WebhookService) Delete(ctx context.Context, endpointID string, opts ...RequestOption) (*StatusOK, error) {
 	return call[StatusOK](ctx, s.client, http.MethodDelete, buildPath("webhooks", endpointID), nil, opts)
+}
+
+func (s *WebhookService) GetSecret(ctx context.Context, endpointID string, opts ...RequestOption) (*WebhookSecret, error) {
+	return call[WebhookSecret](ctx, s.client, http.MethodGet, buildPath("webhooks", endpointID, "secret"), nil, opts)
+}
+
+func (s *WebhookService) RotateSecret(ctx context.Context, endpointID string, opts ...RequestOption) (*WebhookSecret, error) {
+	return call[WebhookSecret](ctx, s.client, http.MethodPost, buildPath("webhooks", endpointID, "secret"), nil, opts)
+}
+
+func (s *WebhookService) SendTest(ctx context.Context, endpointID string, opts ...RequestOption) (*QueuedWebhookDelivery, error) {
+	return call[QueuedWebhookDelivery](ctx, s.client, http.MethodPost, buildPath("webhooks", endpointID, "test"), nil, opts)
 }

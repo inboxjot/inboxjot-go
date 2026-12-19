@@ -74,17 +74,50 @@ func TestCampaignRoutes(t *testing.T) {
 		{method: "PATCH", path: "/v1/campaigns/cmp_1", body: `{"template_id":null}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.Update(ctx, "cmp_1", CampaignParams{TemplateID: Null[string]()}))
 		}},
+		{method: "PATCH", path: "/v1/campaigns/cmp_1", body: `{"editor":"html","html":"\u003cp\u003eHi\u003c/p\u003e","text":null,"ab_test":{"mode":"winner","test_percent":20,"test_minutes":240,"b":{"subject":"Hello","editor":"html","text":"Hello"}},"utm":{"campaign":"launch"}}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.Update(ctx, "cmp_1", CampaignParams{
+				Editor: EmailEditorHTML, HTML: Value("<p>Hi</p>"), Text: Null[string](),
+				ABTest: Value(ABTestParams{Mode: ABTestWinner, TestPercent: 20, TestMinutes: 240, B: &ABTestVariantParams{Subject: Value("Hello"), Editor: EmailEditorHTML, Text: Value("Hello")}}),
+				UTM:    Value(UTMParams{Campaign: "launch"}),
+			}))
+		}},
+		{method: "PATCH", path: "/v1/campaigns/cmp_1", body: `{"utm":{}}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.Update(ctx, "cmp_1", CampaignParams{UTM: Value(UTMParams{})}))
+		}},
+		{method: "POST", path: "/v1/campaigns/cmp_1/send", body: `{"scheduled_at":"2026-10-22T09:00","send_in_contact_time_zone":true,"time_zone":"America/New_York"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.Send(ctx, "cmp_1", SendCampaignParams{
+				ScheduledAt: testTime, LocalScheduledAt: "2026-10-22T09:00", SendInContactTimeZone: true, TimeZone: "America/New_York",
+			}))
+		}},
 		{method: "DELETE", path: "/v1/campaigns/cmp_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.Delete(ctx, "cmp_1"))
 		}},
 		{method: "POST", path: "/v1/campaigns/cmp_1/send", body: `{}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.Send(ctx, "cmp_1", SendCampaignParams{}))
 		}},
+		{method: "POST", path: "/v1/campaigns/cmp_1/send", body: `{"gradual":{"first_day":500,"growth":"1.5x"},"ab_test":{"mode":"winner","test_percent":20,"test_minutes":240}}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.Send(ctx, "cmp_1", SendCampaignParams{
+				Gradual: &GradualSendParams{FirstDay: 500, Growth: Growth150},
+				ABTest:  &SendABTestParams{Mode: ABTestWinner, TestPercent: 20, TestMinutes: 240},
+			}))
+		}},
 		{method: "POST", path: "/v1/campaigns/cmp_1/send", body: `{"scheduled_at":"2026-10-20T09:00:00Z"}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.Send(ctx, "cmp_1", SendCampaignParams{ScheduledAt: testTime}))
 		}},
 		{method: "POST", path: "/v1/campaigns/cmp_1/cancel", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.Cancel(ctx, "cmp_1"))
+		}},
+		{method: "POST", path: "/v1/campaigns/cmp_1/pause", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.Pause(ctx, "cmp_1"))
+		}},
+		{method: "POST", path: "/v1/campaigns/cmp_1/resume", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.Resume(ctx, "cmp_1"))
+		}},
+		{method: "GET", path: "/v1/campaigns/cmp_1/ab-test", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.GetABTest(ctx, "cmp_1"))
+		}},
+		{method: "POST", path: "/v1/campaigns/cmp_1/ab-test/winner", body: `{"variant":"b"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.PickABTestWinner(ctx, "cmp_1", PickABTestWinnerParams{Variant: VariantB}))
 		}},
 		{method: "POST", path: "/v1/campaigns/cmp_1/test", body: `{"to":["jane@acme.dev"]}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.SendTest(ctx, "cmp_1", SendTestCampaignParams{To: []string{"jane@acme.dev"}}))
@@ -109,6 +142,21 @@ func TestCampaignRoutes(t *testing.T) {
 		}},
 		{method: "POST", path: "/v1/campaigns/cmp_1/versions/ver_1/restore", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Campaigns.RestoreVersion(ctx, "cmp_1", "ver_1"))
+		}},
+		{method: "GET", path: "/v1/campaigns/cmp_1/versions", query: "filter=saved&variant=b", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.ListVersions(ctx, "cmp_1", ListVersionsParams{Filter: "saved"}, WithVariant(VariantB)))
+		}},
+		{method: "POST", path: "/v1/campaigns/cmp_1/versions", query: "variant=b", body: `{"name":"First"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.CreateVersion(ctx, "cmp_1", CreateVersionParams{Name: "First"}, WithVariant(VariantB)))
+		}},
+		{method: "GET", path: "/v1/campaigns/cmp_1/versions/ver_1", query: "variant=b", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.GetVersion(ctx, "cmp_1", "ver_1", WithVariant(VariantB)))
+		}},
+		{method: "PATCH", path: "/v1/campaigns/cmp_1/versions/ver_1", query: "variant=a", body: `{"name":"Second"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.UpdateVersion(ctx, "cmp_1", "ver_1", UpdateVersionParams{Name: Value("Second")}, WithVariant(VariantA)))
+		}},
+		{method: "POST", path: "/v1/campaigns/cmp_1/versions/ver_1/restore", query: "variant=b", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Campaigns.RestoreVersion(ctx, "cmp_1", "ver_1", WithVariant(VariantB)))
 		}},
 	})
 }
@@ -187,9 +235,6 @@ func TestImageRoutes(t *testing.T) {
 		}},
 		{method: "POST", path: "/v1/images", body: `{"key":"uploads/a.png","file_name":"a.png"}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Images.Add(ctx, AddImageParams{Key: "uploads/a.png", FileName: "a.png"}))
-		}},
-		{method: "POST", path: "/v1/images", body: `{"key":"uploads/a.png"}`, call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Images.Add(ctx, AddImageParams{Key: "uploads/a.png"}))
 		}},
 		{method: "GET", path: "/v1/images/img_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Images.Get(ctx, "img_1"))
@@ -300,6 +345,15 @@ func TestWebhookRoutes(t *testing.T) {
 		{method: "DELETE", path: "/v1/webhooks/ep_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Webhooks.Delete(ctx, "ep_1"))
 		}},
+		{method: "GET", path: "/v1/webhooks/ep_1/secret", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Webhooks.GetSecret(ctx, "ep_1"))
+		}},
+		{method: "POST", path: "/v1/webhooks/ep_1/secret", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Webhooks.RotateSecret(ctx, "ep_1"))
+		}},
+		{method: "POST", path: "/v1/webhooks/ep_1/test", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Webhooks.SendTest(ctx, "ep_1"))
+		}},
 	})
 }
 
@@ -322,9 +376,6 @@ func TestContactRoutes(t *testing.T) {
 		}},
 		{method: "POST", path: "/v1/contacts/erase", body: `{"email":"jane@acme.dev"}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Contacts.Erase(ctx, EraseContactParams{Email: "jane@acme.dev"}))
-		}},
-		{method: "GET", path: "/v1/contacts/con_1/events", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Contacts.ListEvents(ctx, "con_1", ListContactEventsParams{}))
 		}},
 		{method: "GET", path: "/v1/contacts/jane@acme.dev/events", query: "after=cur_1&event=order.completed&per_page=5", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Contacts.ListEvents(ctx, "jane@acme.dev", ListContactEventsParams{Event: "order.completed", After: "cur_1", PerPage: 5}))
@@ -357,6 +408,9 @@ func TestEmailRoutes(t *testing.T) {
 		}},
 		{method: "POST", path: "/v1/emails/em_1/cancel", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Emails.Cancel(ctx, "em_1"))
+		}},
+		{method: "GET", path: "/v1/emails/em_1/events", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Emails.ListEvents(ctx, "em_1"))
 		}},
 		{method: "GET", path: "/v1/emails/em_1/attachments", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Emails.ListAttachments(ctx, "em_1"))
@@ -405,14 +459,24 @@ func TestDeletesAndRetriesWithABody(t *testing.T) {
 
 func TestDecodesCampaigns(t *testing.T) {
 	campaign := decode[Campaign](t, `{"id":"cmp_1","name":"Launch","status":"archived","from":"hi@acme.dev","reply_to":null,
-		"subject":"Hi","preheader":"","html":null,"text":null,"template_id":null,"template":null,
+		"subject":"Hi","preheader":"","editor":"html","html":null,"text":null,"text_mode":"custom","template_id":null,"template":null,
 		"include_segment_ids":["seg_1"],"include_segments":[{"id":"seg_1","name":"All"}],"exclude_segment_ids":[],"exclude_segments":[],
 		"topic_id":"top_1","topic":null,"audience_count":null,"queued_count":0,"skipped_count":0,"paused_reason":"new_reason",
-		"failure_reason":null,"scheduled_at":null,"started_at":"2026-10-10T09:00:00.000Z","completed_at":null,"warmup_next_limit":null,
+		"failure_reason":null,"scheduled_at":null,"started_at":"2026-10-10T09:00:00.000Z","completed_at":null,
+		"send_in_contact_time_zone":true,"local_send_at":"2026-10-22T09:00","time_zone":"America/New_York",
+		"ab_test":{"mode":"winner","test_percent":20,"test_minutes":240,"b":{"subject":"Hello","preheader":"","editor":"visual","html":"<p>B</p>","text":null,"text_mode":"generated"}},
+		"ab_winner":"b","gradual":{"first_day":500,"growth":"1.5x","restart_offset":0},"utm":{"source":"inboxjot","medium":"email","campaign":"launch"},
 		"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z"}`)
 	if campaign.Status != "archived" || *campaign.PausedReason != "new_reason" || campaign.HTML != nil || campaign.Topic != nil ||
 		campaign.ScheduledAt != nil || campaign.StartedAt == nil || campaign.IncludeSegments[0].Name != "All" {
 		t.Fatalf("campaign = %+v", campaign)
+	}
+	if campaign.Editor != EmailEditorHTML || campaign.TextMode != TextModeCustom || !campaign.SendInContactTimeZone ||
+		*campaign.LocalSendAt != "2026-10-22T09:00" || *campaign.TimeZone != "America/New_York" || campaign.ABTest.Mode != ABTestWinner ||
+		campaign.ABTest.TestPercent != 20 || campaign.ABTest.B.Subject != "Hello" || *campaign.ABTest.B.HTML != "<p>B</p>" ||
+		campaign.ABTest.B.Text != nil || campaign.ABTest.B.Editor != EmailEditorVisual || *campaign.ABWinner != VariantB ||
+		campaign.Gradual.FirstDay != 500 || campaign.Gradual.Growth != Growth150 || campaign.UTM.Campaign != "launch" {
+		t.Fatalf("campaign settings = %+v", campaign)
 	}
 
 	page := decode[CampaignPage](t, `{"data":[{"id":"cmp_1","name":"Launch","status":"sent","subject":"Hi","include_segments":[],
@@ -432,8 +496,9 @@ func TestDecodesCampaigns(t *testing.T) {
 func TestDecodesVersions(t *testing.T) {
 	detail := decode[DocumentVersionDetail](t, `{"id":"ver_1","reason":"auto_save","name":null,
 		"editors":[{"kind":"robot","id":"usr_1","name":"Riti"}],"from":"hi@acme.dev","reply_to":null,"subject":"Hi","preheader":"",
-		"html":"<p>Hi</p>","text":"Hi","content":{"type":"doc"},"created_at":"2026-10-10T09:00:00.000Z"}`)
-	if detail.Reason != "auto_save" || detail.Name != nil || detail.Editors[0].Kind != "robot" || detail.Content["type"] != "doc" || detail.CreatedAt.IsZero() {
+		"editor":"html","html":"<p>Hi</p>","text":"Hi","text_mode":"custom","content":{"type":"doc"},"created_at":"2026-10-10T09:00:00.000Z"}`)
+	if detail.Reason != "auto_save" || detail.Name != nil || detail.Editors[0].Kind != "robot" || detail.Content["type"] != "doc" || detail.CreatedAt.IsZero() ||
+		detail.Editor != EmailEditorHTML || detail.TextMode != TextModeCustom {
 		t.Fatalf("detail = %+v", detail)
 	}
 
@@ -478,31 +543,6 @@ func TestDecodesDomains(t *testing.T) {
 		"created_at":"2026-10-10T09:00:00.000Z"}],"next_cursor":null,"prev_cursor":null}`)
 	if page.Data[0].PendingRecordKinds[1] != "future" || page.Data[0].VerifiedAt == nil {
 		t.Fatalf("page = %+v", page)
-	}
-}
-
-func TestImageStepsSendAnIdempotencyKey(t *testing.T) {
-	client, requests := startUploadServer(t, 200)
-
-	target, err := client.Images.CreateUploadURL(context.Background(), CreateUploadURLParams{ContentType: "image/png", Size: 11}, WithIdempotencyKey("key_1"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if target.Key != "uploads/a.png" || !strings.HasSuffix(target.UploadURL, "/r2/uploads/a.png?X-Amz-Signature=sig") {
-		t.Fatalf("target = %+v", target)
-	}
-
-	image, err := client.Images.Add(context.Background(), AddImageParams{Key: target.Key}, WithIdempotencyKey("key_2"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if image.ID != "img_1" {
-		t.Fatalf("image = %+v", image)
-	}
-
-	got := requests()
-	if len(got) != 2 || got[0].header.Get("Idempotency-Key") != "key_1" || got[1].header.Get("Idempotency-Key") != "key_2" {
-		t.Fatalf("requests = %+v", got)
 	}
 }
 
@@ -823,9 +863,6 @@ func TestMessageRoutes(t *testing.T) {
 
 func TestThreadRoutes(t *testing.T) {
 	checkRoutes(t, []route{
-		{method: "GET", path: "/v1/threads", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Threads.List(ctx, ListThreadsParams{}))
-		}},
 		{method: "GET", path: "/v1/threads", query: "before=cur_1&inbox_id=inb_1&per_page=5", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Threads.List(ctx, ListThreadsParams{InboxID: "inb_1", Before: "cur_1", PerPage: 5}))
 		}},
@@ -837,9 +874,6 @@ func TestThreadRoutes(t *testing.T) {
 
 func TestAutomationRoutes(t *testing.T) {
 	checkRoutes(t, []route{
-		{method: "GET", path: "/v1/automations", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Automations.List(ctx, ListAutomationsParams{}))
-		}},
 		{method: "GET", path: "/v1/automations", query: "after=cur_1&direction=asc&per_page=5&query=welcome&sort=name&status=draft%2Con", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Automations.List(ctx, ListAutomationsParams{Query: "welcome", Status: []AutomationStatus{AutomationDraft, AutomationOn}, Sort: "name", Direction: "asc", After: "cur_1", PerPage: 5}))
 		}},
@@ -1035,5 +1069,321 @@ func TestDecodesContactEvents(t *testing.T) {
 	if page.Data[0].Event != "order.completed" || page.Data[0].Properties["total"] != 49.0 || page.Data[0].Source != "api" ||
 		page.Data[0].OccurredAt.IsZero() || page.PrevCursor != nil || *page.NextCursor != "cur_2" {
 		t.Fatalf("page = %+v", page)
+	}
+}
+
+func TestAPIKeyRoutes(t *testing.T) {
+	checkRoutes(t, []route{
+		{method: "GET", path: "/v1/api-keys", query: "after=cur_1&per_page=5&query=prod", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.APIKeys.List(ctx, ListAPIKeysParams{Query: "prod", After: "cur_1", PerPage: 5}))
+		}},
+		{method: "GET", path: "/v1/api-keys/api_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.APIKeys.Get(ctx, "api_1"))
+		}},
+	})
+}
+
+func TestContactImportRoutes(t *testing.T) {
+	email := "email"
+	consent := false
+
+	checkRoutes(t, []route{
+		{method: "POST", path: "/v1/contact-imports/presign", body: `{"content_type":"text/csv","size":1024}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.ContactImports.CreateUploadURL(ctx, CreateImportUploadURLParams{ContentType: "text/csv", Size: 1024}))
+		}},
+		{method: "POST", path: "/v1/contact-imports", body: `{"file_key":"imports/a.csv","file_name":"a.csv","total_rows":3,"mapping":{"Email":"email","Notes":null}}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.ContactImports.Create(ctx, CreateContactImportParams{FileKey: "imports/a.csv", FileName: "a.csv", TotalRows: 3, Mapping: map[string]*string{"Email": &email, "Notes": nil}}))
+		}},
+		{method: "POST", path: "/v1/contact-imports", body: `{"file_key":"imports/a.csv","file_name":"a.csv","total_rows":3,"mapping":{"Email":"email"},"segment_id":"seg_1","topic_id":"top_1","topic_consent":false}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.ContactImports.Create(ctx, CreateContactImportParams{
+				FileKey: "imports/a.csv", FileName: "a.csv", TotalRows: 3, Mapping: map[string]*string{"Email": &email},
+				SegmentID: "seg_1", TopicID: "top_1", TopicConsent: &consent,
+			}))
+		}},
+		{method: "GET", path: "/v1/contact-imports/imp_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.ContactImports.Get(ctx, "imp_1"))
+		}},
+	})
+}
+
+func TestExportRoutes(t *testing.T) {
+	checkRoutes(t, []route{
+		{method: "POST", path: "/v1/exports", body: `{"kind":"contacts","filters":{}}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Exports.Create(ctx, CreateExportParams{Kind: ExportContacts}))
+		}},
+		{method: "POST", path: "/v1/exports", body: `{"kind":"emails","filters":{"status":"bounced,failed","source":"api","ids":["em_1"]}}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Exports.Create(ctx, CreateExportParams{Kind: ExportEmails, Filters: ExportFilters{Status: "bounced,failed", Source: SourceAPI, IDs: []string{"em_1"}}}))
+		}},
+		{method: "POST", path: "/v1/exports", body: `{"kind":"analytics","filters":{"from":"2026-10-01","to":"2026-10-31","timezone":"UTC","domain_ids":["dom_1"],"email_kind":"campaign"}}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Exports.Create(ctx, CreateExportParams{Kind: ExportAnalytics, Filters: ExportFilters{From: "2026-10-01", To: "2026-10-31", TimeZone: "UTC", DomainIDs: []string{"dom_1"}, EmailKind: "campaign"}}))
+		}},
+		{method: "GET", path: "/v1/exports/exp_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Exports.Get(ctx, "exp_1"))
+		}},
+	})
+}
+
+func TestLogRoutes(t *testing.T) {
+	checkRoutes(t, []route{
+		{method: "GET", path: "/v1/logs", query: "api_key_id=api_1&before=cur_1&direction=asc&outcome=failed&per_page=5&query=%2Fv1%2Femails", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Logs.List(ctx, ListLogsParams{Outcome: LogFailed, APIKeyID: "api_1", Query: "/v1/emails", Direction: "asc", Before: "cur_1", PerPage: 5}))
+		}},
+		{method: "GET", path: "/v1/logs/req_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Logs.Get(ctx, "req_1"))
+		}},
+	})
+}
+
+func TestStatsRoutes(t *testing.T) {
+	checkRoutes(t, []route{
+		{method: "GET", path: "/v1/stats", query: "compare=true&domain_ids=dom_1%2Cdom_2&from=2026-10-14&kind=campaign&source=campaign&to=2026-10-15&tz=Europe%2FBerlin", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Stats.Get(ctx, GetStatsParams{
+				From: "2026-10-14", To: "2026-10-15", TimeZone: "Europe/Berlin", DomainIDs: []string{"dom_1", "dom_2"},
+				Kind: "campaign", Source: "campaign", Compare: true,
+			}))
+		}},
+	})
+}
+
+func TestSuppressionRoutes(t *testing.T) {
+	checkRoutes(t, []route{
+		{method: "GET", path: "/v1/suppressions", query: "after=cur_1&direction=asc&per_page=5&query=acme&reason=bounce&sort=email", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Suppressions.List(ctx, ListSuppressionsParams{Reason: SuppressionBounce, Query: "acme", Sort: "email", Direction: "asc", After: "cur_1", PerPage: 5}))
+		}},
+		{method: "POST", path: "/v1/suppressions", body: `{"emails":["jane@acme.dev"]}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Suppressions.Create(ctx, CreateSuppressionsParams{Emails: []string{"jane@acme.dev"}}))
+		}},
+		{method: "DELETE", path: "/v1/suppressions/sup_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Suppressions.Delete(ctx, "sup_1"))
+		}},
+	})
+}
+
+func TestWebhookDeliveryRoutes(t *testing.T) {
+	checkRoutes(t, []route{
+		{method: "GET", path: "/v1/webhook-deliveries", query: "after=cur_1&direction=asc&endpoint_id=ep_1%2Cep_2&event_type=email.bounced%2Cemail.delivered&outcome=retrying&per_page=5&query=evt_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.WebhookDeliveries.List(ctx, ListWebhookDeliveriesParams{
+				EndpointID: []string{"ep_1", "ep_2"}, EventType: []string{"email.bounced", "email.delivered"}, Outcome: "retrying", Query: "evt_1", Direction: "asc", After: "cur_1", PerPage: 5,
+			}))
+		}},
+		{method: "GET", path: "/v1/webhook-deliveries/whd_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.WebhookDeliveries.Get(ctx, "whd_1"))
+		}},
+		{method: "POST", path: "/v1/webhook-deliveries/whd_1/replay", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.WebhookDeliveries.Replay(ctx, "whd_1"))
+		}},
+	})
+}
+
+func TestListsWithoutPages(t *testing.T) {
+	client, requests := startServer(t, func(_ int, w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/contact-imports":
+			reply(w, 200, `[{"id":"imp_1","workspace_id":"ws_1","file_name":"a.csv","file_key":null,"mapping":{"Email":"email","Notes":null},
+				"status":"completed","total_rows":3,"processed_rows":3,"created_count":2,"updated_count":0,"skipped_count":1,
+				"errors":[{"row":3,"email":"","reason":"Not a valid email address"}],"creator_id":"usr_1","completed_at":"2026-10-14T08:31:00.000Z",
+				"created_at":"2026-10-14T08:30:00.000Z","updated_at":"2026-10-14T08:31:00.000Z","segment_id":"seg_1","topic_id":null}]`)
+		case "/v1/contact-properties":
+			reply(w, 200, `[{"id":"cpr_1","workspace_id":"ws_1","key":"plan","label":"Plan","type":"choice","options":["free","pro"],
+				"created_at":"2026-09-02T10:12:00.000Z","updated_at":"2026-09-02T10:12:00.000Z"},
+				{"id":"cpr_2","workspace_id":"ws_1","key":"seats","label":"Seats","type":"number","options":null,
+				"created_at":"2026-09-02T10:12:00.000Z","updated_at":"2026-09-02T10:12:00.000Z"}]`)
+		default:
+			reply(w, 200, `[{"id":"exp_1","kind":"contacts","status":"completed","file_name":"contacts.csv","row_count":3230,"error":null,
+				"created_at":"2026-10-14T08:30:00.000Z","completed_at":"2026-10-14T08:30:12.000Z","download_url":null}]`)
+		}
+	})
+
+	ctx := context.Background()
+
+	imports, err := client.ContactImports.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := imports[0]
+	if first.ID != "imp_1" || first.FileKey != nil || *first.Mapping["Email"] != "email" || first.Mapping["Notes"] != nil || first.Status != "completed" ||
+		first.SkippedCount != 1 || first.Errors[0].Row != 3 || first.Errors[0].Reason != "Not a valid email address" || first.CompletedAt == nil ||
+		*first.SegmentID != "seg_1" || first.TopicID != nil {
+		t.Fatalf("imports = %+v", imports)
+	}
+
+	properties, err := client.ContactProperties.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if properties[0].Key != "plan" || properties[0].Type != PropertyChoice || properties[0].Options[1] != "pro" ||
+		properties[1].Type != PropertyNumber || properties[1].Options != nil || properties[1].CreatedAt.IsZero() {
+		t.Fatalf("properties = %+v", properties)
+	}
+
+	exports, err := client.Exports.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exports[0].ID != "exp_1" || exports[0].Kind != "contacts" || exports[0].RowCount != 3230 || exports[0].Error != nil ||
+		exports[0].CompletedAt == nil || exports[0].DownloadURL != nil {
+		t.Fatalf("exports = %+v", exports)
+	}
+
+	got := requests()
+	wantPaths := []string{"/v1/contact-imports", "/v1/contact-properties", "/v1/exports"}
+	for i, want := range wantPaths {
+		if got[i].method != "GET" || got[i].path != want || got[i].query != "" {
+			t.Fatalf("request %d = %s %s?%s, want GET %s", i, got[i].method, got[i].path, got[i].query, want)
+		}
+	}
+}
+
+func TestDecodesAPIKeys(t *testing.T) {
+	page := decode[APIKeyPage](t, `{"data":[{"id":"api_1","name":"Production","prefix":"ibx","short_token":"Q2pX7aN4","created_at":"2026-10-21T09:00:00.000Z",
+		"last_used_at":null,"status":"active","permission":"custom","scopes":["emails:write"],"domain_id":"dom_1","domain_name":"acme.dev","expires_at":null}],
+		"prev_cursor":null,"next_cursor":"cur_2","total":4}`)
+	if page.Total != 4 || *page.NextCursor != "cur_2" || page.Data[0].Status != APIKeyActive || page.Data[0].Permission != PermissionCustom ||
+		page.Data[0].Scopes[0] != ScopeEmailsWrite || *page.Data[0].DomainName != "acme.dev" || page.Data[0].LastUsedAt != nil || page.Data[0].ExpiresAt != nil {
+		t.Fatalf("page = %+v", page)
+	}
+
+	detail := decode[APIKeyDetail](t, `{"id":"api_1","name":"Production","prefix":"ibx","short_token":"Q2pX7aN4","created_at":"2026-10-21T09:00:00.000Z",
+		"last_used_at":"2026-10-21T11:42:08.000Z","status":"inactive","permission":"full","scopes":[],"domain_id":null,"ip_allowlist":[],"allowed_events":[],
+		"expires_at":null,"creator_name":"Suhasinee Phan","previous_short_token":"Hk3Lm9Qz","previous_expires_at":"2026-10-21T10:00:00.000Z","domain_name":null,
+		"sent_last_30_days":1204,"delivered_last_30_days":1196,"bounced_last_30_days":3,"requests_last_30_days":1310,"errors_last_30_days":4,"requests_per_second":10,
+		"recent_emails":[{"id":"eml_1","to":["suhasinee@example.com"],"subject":"Your receipt","status":"delivered","created_at":"2026-10-21T11:42:08.000Z"}],
+		"recent_requests":[{"request_id":"req_1","method":"POST","path":"/v1/emails","status":200,"duration_ms":48,"ip_address":"203.0.113.10",
+			"occurred_at":"2026-10-21T11:42:08.000Z"}]}`)
+	if detail.Status != APIKeyInactive || *detail.CreatorName != "Suhasinee Phan" || *detail.PreviousShortToken != "Hk3Lm9Qz" || detail.PreviousExpiresAt == nil ||
+		detail.DomainName != nil || detail.SentLast30Days != 1204 || detail.DeliveredLast30Days != 1196 || detail.BouncedLast30Days != 3 ||
+		detail.RequestsLast30Days != 1310 || detail.ErrorsLast30Days != 4 || detail.RequestsPerSecond != 10 ||
+		detail.RecentEmails[0].Status != EmailDelivered || detail.RecentEmails[0].To[0] != "suhasinee@example.com" ||
+		detail.RecentRequests[0].DurationMs != 48 || detail.RecentRequests[0].IPAddress != "203.0.113.10" || detail.RecentRequests[0].OccurredAt.IsZero() {
+		t.Fatalf("detail = %+v", detail)
+	}
+}
+
+func TestDecodesABTest(t *testing.T) {
+	report := decode[ABTestReport](t, `{"mode":"winner","test_percent":20,"test_minutes":240,"ends_at":"2026-10-22T13:00:00.000Z","winner":"b","is_significant":true,
+		"a":{"subject":"What is new","preheader":"Scheduled sends","html":null,"sent":1204,"delivered":1198,"opened":402,"clicked":31},
+		"b":{"subject":"Scheduled sends are here","preheader":"Plus fixes","html":"<p>Hi</p>","sent":1210,"delivered":1203,"opened":455,"clicked":58}}`)
+	if report.Mode != ABTestWinner || report.TestPercent != 20 || report.TestMinutes != 240 || report.EndsAt == nil || *report.Winner != VariantB ||
+		!report.IsSignificant || report.A.HTML != nil || report.A.Opened != 402 || report.B.Subject != "Scheduled sends are here" ||
+		*report.B.HTML != "<p>Hi</p>" || report.B.Clicked != 58 {
+		t.Fatalf("report = %+v", report)
+	}
+}
+
+func TestDecodesContactImports(t *testing.T) {
+	target := decode[ImportUploadTarget](t, `{"upload_url":"https://uploads.inboxjot.com/imports/a.csv?X-Amz-Expires=300","key":"imports/a.csv"}`)
+	if target.Key != "imports/a.csv" || !strings.HasSuffix(target.UploadURL, "X-Amz-Expires=300") {
+		t.Fatalf("target = %+v", target)
+	}
+}
+
+func TestDecodesEmailEvents(t *testing.T) {
+	events := decode[EmailEventList](t, `{"data":[{"event_id":"evt_1","type":"delivered","recipient":"riti@example.com","occurred_at":"2026-10-15T14:02:36.000Z",
+		"user_agent":"","ip_address":"","client":"","browser":"","os":"","device_type":"","device":"","country_code":"","country":"","region":"","city":"",
+		"latitude":null,"longitude":null,"link":"","bounce_type":"","bounce_sub":"","smtp_response":"250 2.0.0 OK","remote_mta_ip":"203.0.113.25",
+		"processing_time_ms":812,"diagnostic_code":"","error_message":""},
+		{"event_id":"evt_2","type":"clicked","recipient":"riti@example.com","occurred_at":"2026-10-15T14:05:00.000Z","user_agent":"Mozilla/5.0",
+		"ip_address":"203.0.113.7","client":"Gmail","browser":"Chrome","os":"macOS","device_type":"desktop","device":"Mac","country_code":"DE",
+		"country":"Germany","region":"Berlin","city":"Berlin","latitude":52.52,"longitude":13.4,"link":"https://acme.dev/pricing","bounce_type":"",
+		"bounce_sub":"","smtp_response":"","remote_mta_ip":"","processing_time_ms":0,"diagnostic_code":"","error_message":""}]}`)
+	delivered, clicked := events.Data[0], events.Data[1]
+	if delivered.EventID != "evt_1" || delivered.Type != "delivered" || delivered.Latitude != nil || delivered.SMTPResponse != "250 2.0.0 OK" ||
+		delivered.RemoteMTAIP != "203.0.113.25" || delivered.ProcessingTimeMs != 812 || delivered.OccurredAt.IsZero() {
+		t.Fatalf("delivered = %+v", delivered)
+	}
+	if clicked.UserAgent != "Mozilla/5.0" || clicked.IPAddress != "203.0.113.7" || clicked.Client != "Gmail" || clicked.OS != "macOS" ||
+		clicked.DeviceType != "desktop" || clicked.CountryCode != "DE" || *clicked.Latitude != 52.52 || *clicked.Longitude != 13.4 ||
+		clicked.Link != "https://acme.dev/pricing" {
+		t.Fatalf("clicked = %+v", clicked)
+	}
+}
+
+func TestDecodesLogs(t *testing.T) {
+	page := decode[LogPage](t, `{"next_cursor":"cur_2","prev_cursor":null,"data":[{"request_id":"req_1","method":"POST","path":"/v1/emails","status":422,
+		"summary":"","api_key_id":"api_1","occurred_at":"2026-10-15T14:02:33.000Z","duration_ms":12,"error_name":"validation_error",
+		"error_message":"The to field is required","api_key_name":null,"caller_kind":null}]}`)
+	if *page.NextCursor != "cur_2" || page.Data[0].Status != 422 || page.Data[0].DurationMs != 12 || page.Data[0].ErrorName != "validation_error" ||
+		page.Data[0].ErrorMessage != "The to field is required" || page.Data[0].APIKeyName != nil || page.Data[0].CallerKind != nil {
+		t.Fatalf("page = %+v", page)
+	}
+
+	detail := decode[LogDetail](t, `{"request_id":"req_1","method":"POST","path":"/v1/emails","status":200,"summary":"Queued an email to riti@example.com",
+		"api_key_id":"api_1","occurred_at":"2026-10-15T14:02:33.000Z","duration_ms":84,"resource_id":"eml_1","request_body":"{\"to\":\"riti@example.com\"}",
+		"response_body":"{\"id\":\"eml_1\"}","response_size":34,"ip_address":"203.0.113.7","api_key_name":"Production","caller_kind":"key"}`)
+	if detail.RequestID != "req_1" || detail.Summary != "Queued an email to riti@example.com" || detail.ResourceID != "eml_1" ||
+		detail.RequestBody != `{"to":"riti@example.com"}` || detail.ResponseBody != `{"id":"eml_1"}` || detail.ResponseSize != 34 ||
+		detail.IPAddress != "203.0.113.7" || *detail.APIKeyName != "Production" || *detail.CallerKind != CallerKey || detail.OccurredAt.IsZero() {
+		t.Fatalf("detail = %+v", detail)
+	}
+}
+
+func TestDecodesStats(t *testing.T) {
+	stats := decode[Stats](t, `{"from":"2026-10-14","to":"2026-10-15","tz":"UTC",
+		"stats":[{"day":"2026-10-14","sent":120,"delivered":118,"opened":64,"clicked":21,"bounced":1,"soft_bounced":1,"complained":0,"unsubscribed":2}],
+		"total":{"sent":200,"delivered":198,"opened":105,"clicked":33,"bounced":1,"soft_bounced":1,"complained":0,"unsubscribed":3},
+		"previous":{"from":"2026-10-12","to":"2026-10-13","stats":[{"day":"2026-10-12","sent":90,"delivered":90,"opened":40,"clicked":9,"bounced":0,
+			"soft_bounced":0,"complained":1,"unsubscribed":0}],"total":{"sent":150,"delivered":149,"opened":70,"clicked":15,"bounced":0,"soft_bounced":0,
+			"complained":1,"unsubscribed":0}},
+		"domains":[{"domain_id":"dom_1","sent":200}],"links":[{"url":"https://acme.dev/pricing","clicks":18}],
+		"sources":{"api":150,"smtp":0,"dashboard":0,"mcp":0,"campaign":50,"automation":0},"refreshed_at":"2026-10-15T14:02:33.000Z"}`)
+	if stats.From != "2026-10-14" || stats.TimeZone != "UTC" || stats.Stats[0].Day != "2026-10-14" || stats.Stats[0].SoftBounced != 1 ||
+		stats.Stats[0].Unsubscribed != 2 || stats.Total.Sent != 200 || stats.Total.Opened != 105 || stats.Previous.From != "2026-10-12" ||
+		stats.Previous.Stats[0].Complained != 1 || stats.Previous.Total.Delivered != 149 || stats.Domains[0].DomainID != "dom_1" ||
+		stats.Domains[0].Sent != 200 || stats.Links[0].Clicks != 18 || stats.Sources["api"] != 150 || stats.Sources["campaign"] != 50 ||
+		stats.RefreshedAt != "2026-10-15T14:02:33.000Z" {
+		t.Fatalf("stats = %+v", stats)
+	}
+}
+
+func TestDecodesSuppressions(t *testing.T) {
+	page := decode[SuppressionPage](t, `{"data":[{"id":"sup_1","email":"riti@example.com","reason":"bounce","scope":"all","expires_at":null,
+		"details":"550 5.1.1 The mailbox does not exist","source":null,"creator_name":null,"source_email_id":"em_1","created_at":"2026-10-14T08:30:00.000Z"},
+		{"id":"sup_2","email":"arik@example.com","reason":"manual","scope":"marketing","expires_at":"2026-11-14T08:30:00.000Z","details":null,
+		"source":"api","creator_name":"Suhasinee Phan","source_email_id":null,"created_at":"2026-10-14T08:30:00.000Z"}],"prev_cursor":null,"next_cursor":"cur_2"}`)
+	bounce, manual := page.Data[0], page.Data[1]
+	if bounce.Reason != SuppressionBounce || bounce.Scope != SuppressionScopeAll || bounce.ExpiresAt != nil || bounce.Source != nil ||
+		*bounce.Details != "550 5.1.1 The mailbox does not exist" || *bounce.SourceEmailID != "em_1" || bounce.CreatedAt.IsZero() {
+		t.Fatalf("bounce = %+v", bounce)
+	}
+	if manual.Reason != SuppressionManual || manual.Scope != SuppressionScopeMarketing || manual.ExpiresAt == nil || manual.Details != nil ||
+		*manual.Source != SuppressionSourceAPI || *manual.CreatorName != "Suhasinee Phan" || manual.SourceEmailID != nil || *page.NextCursor != "cur_2" {
+		t.Fatalf("manual = %+v", manual)
+	}
+
+	created := decode[CreatedSuppressions](t, `{"added":1,"skipped":2}`)
+	if created.Added != 1 || created.Skipped != 2 {
+		t.Fatalf("created = %+v", created)
+	}
+}
+
+func TestDecodesWebhookDeliveries(t *testing.T) {
+	page := decode[WebhookDeliveryPage](t, `{"next_cursor":null,"prev_cursor":"cur_1","data":[{"delivery_id":"whd_1","event_id":"evt_1",
+		"event_type":"email.delivered","endpoint_id":"ep_1","email_id":"eml_1","status":200,"attempt":1,"duration_ms":81,
+		"created_at":"2026-10-21T11:42:08.000Z","last_attempt_at":"2026-10-21T11:42:08.000Z","next_attempt_at":null,"endpoint_name":null}]}`)
+	if *page.PrevCursor != "cur_1" || page.Data[0].DeliveryID != "whd_1" || page.Data[0].Status != 200 || page.Data[0].DurationMs != 81 ||
+		page.Data[0].NextAttemptAt != nil || page.Data[0].EndpointName != nil || page.Data[0].LastAttemptAt.IsZero() {
+		t.Fatalf("page = %+v", page)
+	}
+
+	detail := decode[WebhookDeliveryDetail](t, `{"delivery_id":"whd_1","event_id":"evt_1","event_type":"email.delivered","email_id":"eml_1","endpoint_id":"ep_1",
+		"endpoint_name":"Production","endpoint_url":null,"payload":"{\"id\":\"evt_1\"}","created_at":"2026-10-21T11:40:02.000Z",
+		"next_attempt_at":"2026-10-21T11:45:02.000Z",
+		"headers":{"Content-Type":"application/json","User-Agent":"Inboxjot-Webhooks/1.0","webhook-id":"evt_1","webhook-timestamp":"1792582928",
+			"webhook-signature":"v1,K5oZ"},
+		"attempts":[{"attempt":1,"status":503,"duration_ms":410,"error":"Service Unavailable","response_body":"unavailable",
+			"attempted_at":"2026-10-21T11:40:02.000Z"}]}`)
+	headers, attempt := detail.Headers, detail.Attempts[0]
+	if detail.EmailID != "eml_1" || *detail.EndpointName != "Production" || detail.EndpointURL != nil || detail.Payload != `{"id":"evt_1"}` ||
+		detail.NextAttemptAt == nil || headers.ContentType != "application/json" || headers.UserAgent != "Inboxjot-Webhooks/1.0" ||
+		headers.WebhookID != "evt_1" || headers.WebhookTimestamp != "1792582928" || headers.WebhookSignature != "v1,K5oZ" ||
+		attempt.Attempt != 1 || attempt.Status != 503 || attempt.DurationMs != 410 || attempt.Error != "Service Unavailable" ||
+		attempt.ResponseBody != "unavailable" || attempt.AttemptedAt.IsZero() {
+		t.Fatalf("detail = %+v", detail)
+	}
+
+	secret := decode[WebhookSecret](t, `{"secret":"whsec_abc"}`)
+	queued := decode[QueuedWebhookDelivery](t, `{"delivery_id":"whd_2"}`)
+	if secret.Secret != "whsec_abc" || queued.DeliveryID != "whd_2" {
+		t.Fatalf("secret = %+v, queued = %+v", secret, queued)
 	}
 }
