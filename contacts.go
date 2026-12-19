@@ -162,6 +162,27 @@ type ContactPage struct {
 	PrevCursor *string           `json:"prev_cursor"`
 }
 
+type ListContactEventsParams struct {
+	Event   string
+	After   string
+	Before  string
+	PerPage int
+}
+
+type ContactEvent struct {
+	ID         string         `json:"id"`
+	Event      string         `json:"event"`
+	Properties map[string]any `json:"properties"`
+	Source     string         `json:"source"`
+	OccurredAt time.Time      `json:"occurred_at"`
+}
+
+type ContactEventPage struct {
+	Data       []ContactEvent `json:"data"`
+	NextCursor *string        `json:"next_cursor"`
+	PrevCursor *string        `json:"prev_cursor"`
+}
+
 type ContactService struct {
 	client *Client
 }
@@ -196,4 +217,14 @@ func (s *ContactService) Delete(ctx context.Context, contactIDOrEmail string, op
 
 func (s *ContactService) Erase(ctx context.Context, params EraseContactParams, opts ...RequestOption) (*EraseContactResponse, error) {
 	return call[EraseContactResponse](ctx, s.client, http.MethodPost, "/v1/contacts/erase", params, opts)
+}
+
+func (s *ContactService) ListEvents(ctx context.Context, contactIDOrEmail string, params ListContactEventsParams, opts ...RequestOption) (*ContactEventPage, error) {
+	query := url.Values{}
+	setQuery(query, "event", params.Event)
+	setPage(query, params.After, params.Before, params.PerPage)
+
+	path := withQuery(buildPath("contacts", contactIDOrEmail, "events"), query)
+
+	return call[ContactEventPage](ctx, s.client, http.MethodGet, path, nil, opts)
 }

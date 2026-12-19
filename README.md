@@ -38,14 +38,17 @@ client.Emails.List(ctx, inboxjot.ListEmailsParams{Source: inboxjot.SourceAPI, Pe
 client.Contacts.Create(ctx, inboxjot.CreateContactParams{Email: "jane@example.com", FirstName: inboxjot.Value("Jane")})
 client.Contacts.Update(ctx, "jane@example.com", inboxjot.UpdateContactParams{LastName: inboxjot.Null[string]()})
 client.Contacts.Erase(ctx, inboxjot.EraseContactParams{Email: "jane@example.com"})
+client.Contacts.ListEvents(ctx, "jane@example.com", inboxjot.ListContactEventsParams{Event: "order.completed"})
 client.Events.Send(ctx, inboxjot.SendEventParams{Event: "signed_up", Email: "jane@example.com"})
 
 client.Campaigns.Send(ctx, "cmp_...", inboxjot.SendCampaignParams{ScheduledAt: time.Now().Add(24 * time.Hour)})
+client.Campaigns.SendTest(ctx, "cmp_...", inboxjot.SendTestCampaignParams{To: []string{"jane@example.com"}, Variant: inboxjot.VariantB})
+client.Automations.UpdateStatus(ctx, "aut_...", inboxjot.UpdateAutomationStatusParams{Status: inboxjot.AutomationOn})
 client.Templates.Publish(ctx, "tpl_...")
 client.Segments.AddMembers(ctx, "seg_...", inboxjot.AddSegmentMembersParams{ContactIDs: []string{"con_..."}})
 ```
 
-Every method takes a `context.Context`, then path ids, then one params struct, then request options. `Contacts.Get`, `Update` and `Delete` take a contact id or the contact's email. Templates, topics and segments can have an `Alias`, such as `welcome-email`, that works anywhere their id does. In update params, `inboxjot.Value(v)` sets a field, `inboxjot.Null[T]()` clears it, and a field you leave out does not change.
+Every method takes a `context.Context`, then path ids, then one params struct, then request options. `Contacts.Get`, `Update`, `Delete` and `ListEvents` take a contact id or the contact's email. Templates, topics and segments can have an `Alias`, such as `welcome-email`, that works anywhere their id does. In update params, `inboxjot.Value(v)` sets a field, `inboxjot.Null[T]()` clears it, and a field you leave out does not change.
 
 An image that is already online goes straight into the content as `<img src="https://…">`. To host a PNG, JPEG or GIF of up to 5 MB on Inboxjot, upload it:
 
@@ -54,7 +57,9 @@ file, _ := os.ReadFile("logo.png")
 image, err := client.Images.Upload(ctx, inboxjot.UploadImageParams{File: file, FileName: "logo.png"})
 ```
 
-The client covers the whole public API: `Emails`, `Contacts`, `Events`, `Campaigns`, `Templates`, `Domains`, `Images`, `Segments`, `Topics`, `Brands`, `Webhooks`, `Inboxes` and `Messages`. The [API reference](https://inboxjot.com/docs) lists every endpoint and field.
+`Upload` runs three steps. To send the file yourself, call `Images.CreateUploadURL`, `PUT` the file to the `UploadURL`, then call `Images.Add` with the `Key`.
+
+The client covers the whole public API: `Emails`, `Contacts`, `Events`, `Campaigns`, `Automations`, `Templates`, `Domains`, `Images`, `Segments`, `Topics`, `Brands`, `Webhooks`, `Inboxes`, `Messages` and `Threads`. The [API reference](https://inboxjot.com/docs) lists every endpoint and field.
 
 ### Receive Email
 
@@ -82,6 +87,13 @@ message, err := client.Messages.Get(ctx, "msg_...")
 client.Messages.Update(ctx, message.ID, inboxjot.UpdateMessageParams{AddTags: []string{"billing"}})
 client.Messages.Reply(ctx, message.ID, inboxjot.ReplyMessageParams{From: "Acme <support@acme.dev>", Text: "Thanks, we are on it."})
 client.Messages.CreateNote(ctx, message.ID, inboxjot.MessageNoteParams{Body: "Refund approved."})
+```
+
+A thread groups the messages of one conversation, received and sent:
+
+```go
+threads, err := client.Threads.List(ctx, inboxjot.ListThreadsParams{InboxID: inbox.ID})
+thread, err := client.Threads.Get(ctx, "thr_...")
 ```
 
 `Messages.GetRaw` and `Messages.GetAttachment` return a `DownloadLink` whose `URL` works for 10 minutes. The client returns the link and does not download the file.
