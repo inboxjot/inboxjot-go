@@ -246,17 +246,21 @@ func TestImageRoutes(t *testing.T) {
 }
 
 func TestSegmentRoutes(t *testing.T) {
-	conditions := &SegmentConditions{Match: SegmentMatchAll, Rules: []SegmentRule{
+	conditions := &SegmentConditions{Match: SegmentMatchAll, Rules: []SegmentCondition{
 		{Field: "plan", Operator: OperatorIs, Value: "pro"},
 		{Field: "email", Operator: OperatorIsSet},
 		{Field: "opened", Operator: OperatorAtLeast, Value: RuleWindow{Count: 2, Days: 30}},
+		{Match: SegmentMatchAny, Rules: []SegmentCondition{{
+			Field: "event.order.completed", Operator: OperatorHappened,
+			Filter: &SegmentConditions{Match: SegmentMatchAll, Rules: []SegmentCondition{{Field: "data.total", Operator: OperatorBetween, Value: []int{10, 50}}}},
+		}}},
 	}}
 
 	checkRoutes(t, []route{
 		{method: "GET", path: "/v1/segments", query: "query=pro&sort=contacts&type=dynamic", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Segments.List(ctx, ListSegmentsParams{Type: SegmentDynamic, Query: "pro", Sort: "contacts"}))
 		}},
-		{method: "POST", path: "/v1/segments", body: `{"name":"Pro","alias":"pro","type":"dynamic","conditions":{"match":"all","rules":[{"field":"plan","operator":"is","value":"pro"},{"field":"email","operator":"is_set"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}}]}}`, call: func(ctx context.Context, c *Client) error {
+		{method: "POST", path: "/v1/segments", body: `{"name":"Pro","alias":"pro","type":"dynamic","conditions":{"match":"all","rules":[{"field":"plan","operator":"is","value":"pro"},{"field":"email","operator":"is_set"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}},{"match":"any","rules":[{"field":"event.order.completed","operator":"happened","filter":{"match":"all","rules":[{"field":"data.total","operator":"between","value":[10,50]}]}}]}]}}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Segments.Create(ctx, CreateSegmentParams{Name: "Pro", Alias: Value("pro"), Type: SegmentDynamic, Conditions: conditions}))
 		}},
 		{method: "GET", path: "/v1/segments/seg_1", call: func(ctx context.Context, c *Client) error {
@@ -362,14 +366,14 @@ func TestContactRoutes(t *testing.T) {
 		{method: "GET", path: "/v1/contacts", query: "direction=asc&query=jane&segment_id=seg_1&sort=contact&status=pending", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Contacts.List(ctx, ListContactsParams{Query: "jane", Status: ContactPending, SegmentID: "seg_1", Sort: "contact", Direction: "asc"}))
 		}},
-		{method: "POST", path: "/v1/contacts", body: `{"email":"jane@acme.dev"}`, call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Contacts.Create(ctx, CreateContactParams{Email: "jane@acme.dev"}))
+		{method: "POST", path: "/v1/contacts", body: `{"email":"jane@acme.dev","timezone":"Asia/Dhaka"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Contacts.Create(ctx, CreateContactParams{Email: "jane@acme.dev", Timezone: Value("Asia/Dhaka")}))
 		}},
 		{method: "GET", path: "/v1/contacts/con_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Contacts.Get(ctx, "con_1"))
 		}},
-		{method: "PATCH", path: "/v1/contacts/con_1", body: `{"notes":null}`, call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Contacts.Update(ctx, "con_1", UpdateContactParams{Notes: Null[string]()}))
+		{method: "PATCH", path: "/v1/contacts/con_1", body: `{"timezone":null,"notes":null}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Contacts.Update(ctx, "con_1", UpdateContactParams{Timezone: Null[string](), Notes: Null[string]()}))
 		}},
 		{method: "DELETE", path: "/v1/contacts/con_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Contacts.Delete(ctx, "con_1"))
@@ -531,17 +535,18 @@ func TestDecodesDomains(t *testing.T) {
 		"receiving_found_mx":null,"receiving_checked_at":null,"receiving_verified_at":null,"open_tracking":true,"click_tracking":false,
 		"tracking_domain":null,"tracking_status":"expired","tracking_records":[],"tracking_verified_at":null,"mailing_address":null,"verified_at":null,
 		"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z","sent_last_30_days":1,"bounced_last_30_days":0,"is_default":true,
-		"receiving":{"host":"acme.dev","mx":"mx.inboxjot.com","shared_address":null},
-		"warmup":{"enabled":false,"started_on":null,"day":null,"limit":null,"next_limit":null,"sent_today":0,"full_volume_on":null}}`)
+		"receiving":{"host":"acme.dev","mx":"mx.inboxjot.com","shared_address":null}}`)
 	if domain.Status != "paused" || domain.TrackingStatus != "expired" || domain.Records[0].Kind != "spf" || domain.Records[0].Priority != nil ||
-		*domain.Records[1].Priority != 10 || domain.VerifiedAt != nil || domain.Receiving.SharedAddress != nil || domain.Warmup.Day != nil {
+		*domain.Records[1].Priority != 10 || domain.VerifiedAt != nil || domain.Receiving.SharedAddress != nil {
 		t.Fatalf("domain = %+v", domain)
 	}
 
 	page := decode[DomainPage](t, `{"data":[{"id":"dom_1","name":"acme.dev","status":"verified","pending_record_kinds":["dkim","future"],"region":"us-east-1",
 		"is_default":true,"open_tracking":false,"click_tracking":false,"sent_last_30_days":0,"verified_at":"2026-10-10T09:00:00.000Z",
+		"receiving_enabled":true,"receiving_host":"inbound.acme.dev","receiving_mx":"mx.inboxjot.com","receiving_status":"pending",
 		"created_at":"2026-10-10T09:00:00.000Z"}],"next_cursor":null,"prev_cursor":null}`)
-	if page.Data[0].PendingRecordKinds[1] != "future" || page.Data[0].VerifiedAt == nil {
+	if page.Data[0].PendingRecordKinds[1] != "future" || page.Data[0].VerifiedAt == nil || !page.Data[0].ReceivingEnabled ||
+		*page.Data[0].ReceivingHost != "inbound.acme.dev" || *page.Data[0].ReceivingMX != "mx.inboxjot.com" || page.Data[0].ReceivingStatus != DomainPending {
 		t.Fatalf("page = %+v", page)
 	}
 }
@@ -659,6 +664,9 @@ func TestSecretCallsRefuseIdempotencyKey(t *testing.T) {
 		{want: "inboxjot: API key rolls do not support an idempotency key", call: func(ctx context.Context) error {
 			return ignore(client.APIKeys.Roll(ctx, "api_1", RollAPIKeyParams{}, key))
 		}},
+		{want: "inboxjot: webhook creation does not support an idempotency key", call: func(ctx context.Context) error {
+			return ignore(client.Webhooks.Create(ctx, CreateWebhookParams{Name: "Ops"}, key))
+		}},
 		{want: "inboxjot: webhook secret rotations do not support an idempotency key", call: func(ctx context.Context) error {
 			return ignore(client.Webhooks.RotateSecret(ctx, "ep_1", key))
 		}},
@@ -703,10 +711,10 @@ func TestUploadFailure(t *testing.T) {
 
 func TestDecodesSegments(t *testing.T) {
 	segment := decode[Segment](t, `{"id":"seg_1","name":"Pro","alias":null,"description":null,"type":"smart",
-		"conditions":{"match":"none","rules":[{"field":"plan","operator":"fuzzy"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}}]},
+		"conditions":{"match":"none","rules":[{"field":"plan","operator":"fuzzy"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}},{"match":"any","rules":[{"field":"event.order.completed","operator":"happened","filter":{"match":"all","rules":[{"field":"data.total","operator":"between","value":[10,50]}]}}]}]},
 		"contact_count":null,"counted_at":null,"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z"}`)
 	if segment.Type != "smart" || segment.Conditions.Match != "none" || segment.Conditions.Rules[0].Operator != "fuzzy" ||
-		segment.Conditions.Rules[0].Value != nil || segment.ContactCount != nil || segment.Alias != nil || segment.Description != nil {
+		segment.Conditions.Rules[0].Value != nil || segment.Conditions.Rules[2].Match != SegmentMatchAny || segment.Conditions.Rules[2].Rules[0].Filter.Rules[0].Operator != OperatorBetween || segment.ContactCount != nil || segment.Alias != nil || segment.Description != nil {
 		t.Fatalf("segment = %+v", segment)
 	}
 
@@ -773,10 +781,10 @@ func TestDecodesWebhookEndpoints(t *testing.T) {
 }
 
 func TestDecodesContacts(t *testing.T) {
-	contact := decode[Contact](t, `{"id":"con_1","email":"jane@acme.dev","first_name":null,"last_name":null,"status":"blocked","language":"en",
+	contact := decode[Contact](t, `{"id":"con_1","email":"jane@acme.dev","first_name":null,"last_name":null,"status":"blocked","language":"en","timezone":"Asia/Dhaka",
 		"properties":{"plan":null,"seats":3},"segments":[],"topics":[{"id":"top_1","name":"News","status":"snoozed","subscribed":false},{"id":"top_2","name":"Tips","status":null,"subscribed":true}],
 		"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z"}`)
-	if contact.Status != "blocked" || *contact.Topics[0].Status != "snoozed" || contact.Topics[1].Status != nil || contact.FirstName != nil {
+	if contact.Status != "blocked" || *contact.Topics[0].Status != "snoozed" || contact.Topics[1].Status != nil || contact.FirstName != nil || *contact.Timezone != "Asia/Dhaka" {
 		t.Fatalf("contact = %+v", contact)
 	}
 
@@ -869,6 +877,9 @@ func TestMessageRoutes(t *testing.T) {
 		{method: "POST", path: "/v1/messages/msg_1/release", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Messages.Release(ctx, "msg_1"))
 		}},
+		{method: "POST", path: "/v1/messages/msg_1/retry", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.Retry(ctx, "msg_1"))
+		}},
 		{method: "POST", path: "/v1/messages/msg_1/reply", body: `{"from":"Acme <support@acme.dev>","text":"Thanks","reply_all":true}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Messages.Reply(ctx, "msg_1", ReplyMessageParams{From: "Acme <support@acme.dev>", Text: "Thanks", ReplyAll: true}))
 		}},
@@ -877,9 +888,6 @@ func TestMessageRoutes(t *testing.T) {
 		}},
 		{method: "GET", path: "/v1/messages/tags", query: "search=bil", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Messages.Tags(ctx, MessageTagsParams{Search: "bil"}))
-		{method: "POST", path: "/v1/messages/msg_1/retry", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Messages.Retry(ctx, "msg_1"))
-		}},
 		}},
 		{method: "GET", path: "/v1/messages/msg_1/notes", query: "per_page=10", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Messages.ListNotes(ctx, "msg_1", PageParams{PerPage: 10}))

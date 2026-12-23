@@ -58,16 +58,6 @@ type DomainReceiving struct {
 	SharedAddress *string `json:"shared_address"`
 }
 
-type DomainWarmup struct {
-	Enabled      bool    `json:"enabled"`
-	StartedOn    *string `json:"started_on"`
-	Day          *int64  `json:"day"`
-	Limit        *int64  `json:"limit"`
-	NextLimit    *int64  `json:"next_limit"`
-	SentToday    int64   `json:"sent_today"`
-	FullVolumeOn *string `json:"full_volume_on"`
-}
-
 type Domain struct {
 	ID                  string          `json:"id"`
 	Name                string          `json:"name"`
@@ -96,7 +86,6 @@ type Domain struct {
 	BouncedLast30Days   int             `json:"bounced_last_30_days"`
 	IsDefault           bool            `json:"is_default"`
 	Receiving           DomainReceiving `json:"receiving"`
-	Warmup              DomainWarmup    `json:"warmup"`
 }
 
 type DomainListItem struct {
@@ -109,8 +98,13 @@ type DomainListItem struct {
 	OpenTracking       bool         `json:"open_tracking"`
 	ClickTracking      bool         `json:"click_tracking"`
 	SentLast30Days     int          `json:"sent_last_30_days"`
-	VerifiedAt         *time.Time   `json:"verified_at"`
-	CreatedAt          time.Time    `json:"created_at"`
+	ReceivingEnabled   bool         `json:"receiving_enabled"`
+	// ReceivingHost and ReceivingMX are nil when receiving is off.
+	ReceivingHost   *string      `json:"receiving_host"`
+	ReceivingMX     *string      `json:"receiving_mx"`
+	ReceivingStatus DomainStatus `json:"receiving_status"`
+	VerifiedAt      *time.Time   `json:"verified_at"`
+	CreatedAt       time.Time    `json:"created_at"`
 }
 
 type DomainPage struct {

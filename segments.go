@@ -24,26 +24,38 @@ const (
 type SegmentOperator string
 
 const (
-	OperatorIs          SegmentOperator = "is"
-	OperatorIsNot       SegmentOperator = "is_not"
-	OperatorContains    SegmentOperator = "contains"
-	OperatorNotContains SegmentOperator = "not_contains"
-	OperatorStartsWith  SegmentOperator = "starts_with"
-	OperatorEndsWith    SegmentOperator = "ends_with"
-	OperatorIsSet       SegmentOperator = "is_set"
-	OperatorIsNotSet    SegmentOperator = "is_not_set"
-	OperatorEquals      SegmentOperator = "equals"
-	OperatorNotEquals   SegmentOperator = "not_equals"
-	OperatorGreaterThan SegmentOperator = "greater_than"
-	OperatorLessThan    SegmentOperator = "less_than"
-	OperatorWithin      SegmentOperator = "within"
-	OperatorNotWithin   SegmentOperator = "not_within"
-	OperatorBefore      SegmentOperator = "before"
-	OperatorAfter       SegmentOperator = "after"
-	OperatorIn          SegmentOperator = "in"
-	OperatorNotIn       SegmentOperator = "not_in"
-	OperatorAtLeast     SegmentOperator = "at_least"
-	OperatorNever       SegmentOperator = "never"
+	OperatorIs                 SegmentOperator = "is"
+	OperatorIsNot              SegmentOperator = "is_not"
+	OperatorContains           SegmentOperator = "contains"
+	OperatorNotContains        SegmentOperator = "not_contains"
+	OperatorStartsWith         SegmentOperator = "starts_with"
+	OperatorEndsWith           SegmentOperator = "ends_with"
+	OperatorIsSet              SegmentOperator = "is_set"
+	OperatorIsNotSet           SegmentOperator = "is_not_set"
+	OperatorEquals             SegmentOperator = "equals"
+	OperatorNotEquals          SegmentOperator = "not_equals"
+	OperatorGreaterThan        SegmentOperator = "greater_than"
+	OperatorLessThan           SegmentOperator = "less_than"
+	OperatorWithin             SegmentOperator = "within"
+	OperatorNotWithin          SegmentOperator = "not_within"
+	OperatorBefore             SegmentOperator = "before"
+	OperatorAfter              SegmentOperator = "after"
+	OperatorIn                 SegmentOperator = "in"
+	OperatorNotIn              SegmentOperator = "not_in"
+	OperatorAtLeast            SegmentOperator = "at_least"
+	OperatorNever              SegmentOperator = "never"
+	OperatorGreaterThanOrEqual SegmentOperator = "greater_than_or_equal"
+	OperatorLessThanOrEqual    SegmentOperator = "less_than_or_equal"
+	OperatorBetween            SegmentOperator = "between"
+	OperatorInNext             SegmentOperator = "in_next"
+	OperatorMoreThanAgo        SegmentOperator = "more_than_ago"
+	OperatorAnniversary        SegmentOperator = "anniversary"
+	OperatorHappened           SegmentOperator = "happened"
+	OperatorNotHappened        SegmentOperator = "not_happened"
+	OperatorOpened             SegmentOperator = "opened"
+	OperatorNotOpened          SegmentOperator = "not_opened"
+	OperatorClicked            SegmentOperator = "clicked"
+	OperatorNotClicked         SegmentOperator = "not_clicked"
 )
 
 type RuleWindow struct {
@@ -51,15 +63,20 @@ type RuleWindow struct {
 	Days  float64 `json:"days"`
 }
 
-type SegmentRule struct {
-	Field    string          `json:"field"`
-	Operator SegmentOperator `json:"operator"`
+// SegmentCondition is one rule, or a group of rules when Rules is set. Groups go one level deep.
+type SegmentCondition struct {
+	Field    string          `json:"field,omitempty"`
+	Operator SegmentOperator `json:"operator,omitempty"`
 	Value    any             `json:"value,omitempty"`
+	// Filter counts only the events whose data matches, for an event.<name> rule.
+	Filter *SegmentConditions `json:"filter,omitempty"`
+	Match  SegmentMatch       `json:"match,omitempty"`
+	Rules  []SegmentCondition `json:"rules,omitempty"`
 }
 
 type SegmentConditions struct {
-	Match SegmentMatch  `json:"match"`
-	Rules []SegmentRule `json:"rules"`
+	Match SegmentMatch       `json:"match"`
+	Rules []SegmentCondition `json:"rules"`
 }
 
 type CreateSegmentParams struct {

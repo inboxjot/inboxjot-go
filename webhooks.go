@@ -128,6 +128,10 @@ func (s *WebhookService) List(ctx context.Context, params PageParams, opts ...Re
 }
 
 func (s *WebhookService) Create(ctx context.Context, params CreateWebhookParams, opts ...RequestOption) (*CreatedWebhookEndpoint, error) {
+	if hasIdempotencyKey(opts) {
+		return nil, errors.New("inboxjot: webhook creation does not support an idempotency key")
+	}
+
 	return call[CreatedWebhookEndpoint](ctx, s.client, http.MethodPost, "/v1/webhooks", params, opts)
 }
 

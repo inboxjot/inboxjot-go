@@ -43,6 +43,7 @@ type CreateContactParams struct {
 	FirstName  Nullable[string] `json:"first_name,omitzero"`
 	LastName   Nullable[string] `json:"last_name,omitzero"`
 	Language   string           `json:"language,omitempty"`
+	Timezone   Nullable[string] `json:"timezone,omitzero"`
 	Notes      Nullable[string] `json:"notes,omitzero"`
 	Properties map[string]any   `json:"properties,omitempty"`
 	Subscribed *bool            `json:"subscribed,omitempty"`
@@ -54,6 +55,7 @@ type UpdateContactParams struct {
 	FirstName  Nullable[string] `json:"first_name,omitzero"`
 	LastName   Nullable[string] `json:"last_name,omitzero"`
 	Language   string           `json:"language,omitempty"`
+	Timezone   Nullable[string] `json:"timezone,omitzero"`
 	Notes      Nullable[string] `json:"notes,omitzero"`
 	Properties map[string]any   `json:"properties,omitempty"`
 	Subscribed *bool            `json:"subscribed,omitempty"`
@@ -106,6 +108,7 @@ type Contact struct {
 	LastName   *string        `json:"last_name"`
 	Status     ContactStatus  `json:"status"`
 	Language   string         `json:"language"`
+	Timezone   *string        `json:"timezone"`
 	Properties map[string]any `json:"properties"`
 	Segments   []SegmentRef   `json:"segments"`
 	Topics     []ContactTopic `json:"topics"`
