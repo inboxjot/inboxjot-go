@@ -68,10 +68,47 @@ type UpdateAutomationStatusParams struct {
 	Status AutomationStatus `json:"status"`
 }
 
+type AutomationOperator string
+
+const (
+	AutomationOperatorIs                 AutomationOperator = "is"
+	AutomationOperatorIsNot              AutomationOperator = "is_not"
+	AutomationOperatorContains           AutomationOperator = "contains"
+	AutomationOperatorNotContains        AutomationOperator = "not_contains"
+	AutomationOperatorStartsWith         AutomationOperator = "starts_with"
+	AutomationOperatorEndsWith           AutomationOperator = "ends_with"
+	AutomationOperatorIsSet              AutomationOperator = "is_set"
+	AutomationOperatorIsNotSet           AutomationOperator = "is_not_set"
+	AutomationOperatorEquals             AutomationOperator = "equals"
+	AutomationOperatorNotEquals          AutomationOperator = "not_equals"
+	AutomationOperatorGreaterThan        AutomationOperator = "greater_than"
+	AutomationOperatorLessThan           AutomationOperator = "less_than"
+	AutomationOperatorWithin             AutomationOperator = "within"
+	AutomationOperatorNotWithin          AutomationOperator = "not_within"
+	AutomationOperatorBefore             AutomationOperator = "before"
+	AutomationOperatorAfter              AutomationOperator = "after"
+	AutomationOperatorIn                 AutomationOperator = "in"
+	AutomationOperatorNotIn              AutomationOperator = "not_in"
+	AutomationOperatorAtLeast            AutomationOperator = "at_least"
+	AutomationOperatorNever              AutomationOperator = "never"
+	AutomationOperatorGreaterThanOrEqual AutomationOperator = "greater_than_or_equal"
+	AutomationOperatorLessThanOrEqual    AutomationOperator = "less_than_or_equal"
+	AutomationOperatorBetween            AutomationOperator = "between"
+	AutomationOperatorInNext             AutomationOperator = "in_next"
+	AutomationOperatorMoreThanAgo        AutomationOperator = "more_than_ago"
+	AutomationOperatorAnniversary        AutomationOperator = "anniversary"
+	AutomationOperatorHappened           AutomationOperator = "happened"
+	AutomationOperatorNotHappened        AutomationOperator = "not_happened"
+	AutomationOperatorOpened             AutomationOperator = "opened"
+	AutomationOperatorNotOpened          AutomationOperator = "not_opened"
+	AutomationOperatorClicked            AutomationOperator = "clicked"
+	AutomationOperatorNotClicked         AutomationOperator = "not_clicked"
+)
+
 // AutomationCondition is one rule, or a group of rules when Rules is set.
 type AutomationCondition struct {
 	Field    string                `json:"field"`
-	Operator SegmentOperator       `json:"operator"`
+	Operator AutomationOperator    `json:"operator"`
 	Value    any                   `json:"value"`
 	Filter   *AutomationConditions `json:"filter"`
 	Match    SegmentMatch          `json:"match"`

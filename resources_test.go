@@ -251,7 +251,7 @@ func TestSegmentRoutes(t *testing.T) {
 		{Field: "email", Operator: OperatorIsSet},
 		{Field: "opened", Operator: OperatorAtLeast, Value: RuleWindow{Count: 2, Days: 30}},
 		{Match: SegmentMatchAny, Rules: []SegmentCondition{{
-			Field: "event.order.completed", Operator: OperatorHappened,
+			Field: "event.order.completed", Operator: OperatorWithin, Value: "30d",
 			Filter: &SegmentConditions{Match: SegmentMatchAll, Rules: []SegmentCondition{{Field: "data.total", Operator: OperatorBetween, Value: []int{10, 50}}}},
 		}}},
 	}}
@@ -260,7 +260,7 @@ func TestSegmentRoutes(t *testing.T) {
 		{method: "GET", path: "/v1/segments", query: "query=pro&sort=contacts&type=dynamic", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Segments.List(ctx, ListSegmentsParams{Type: SegmentDynamic, Query: "pro", Sort: "contacts"}))
 		}},
-		{method: "POST", path: "/v1/segments", body: `{"name":"Pro","alias":"pro","type":"dynamic","conditions":{"match":"all","rules":[{"field":"plan","operator":"is","value":"pro"},{"field":"email","operator":"is_set"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}},{"match":"any","rules":[{"field":"event.order.completed","operator":"happened","filter":{"match":"all","rules":[{"field":"data.total","operator":"between","value":[10,50]}]}}]}]}}`, call: func(ctx context.Context, c *Client) error {
+		{method: "POST", path: "/v1/segments", body: `{"name":"Pro","alias":"pro","type":"dynamic","conditions":{"match":"all","rules":[{"field":"plan","operator":"is","value":"pro"},{"field":"email","operator":"is_set"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}},{"match":"any","rules":[{"field":"event.order.completed","operator":"within","value":"30d","filter":{"match":"all","rules":[{"field":"data.total","operator":"between","value":[10,50]}]}}]}]}}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Segments.Create(ctx, CreateSegmentParams{Name: "Pro", Alias: Value("pro"), Type: SegmentDynamic, Conditions: conditions}))
 		}},
 		{method: "GET", path: "/v1/segments/seg_1", call: func(ctx context.Context, c *Client) error {
@@ -711,7 +711,7 @@ func TestUploadFailure(t *testing.T) {
 
 func TestDecodesSegments(t *testing.T) {
 	segment := decode[Segment](t, `{"id":"seg_1","name":"Pro","alias":null,"description":null,"type":"smart",
-		"conditions":{"match":"none","rules":[{"field":"plan","operator":"fuzzy"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}},{"match":"any","rules":[{"field":"event.order.completed","operator":"happened","filter":{"match":"all","rules":[{"field":"data.total","operator":"between","value":[10,50]}]}}]}]},
+		"conditions":{"match":"none","rules":[{"field":"plan","operator":"fuzzy"},{"field":"opened","operator":"at_least","value":{"count":2,"days":30}},{"match":"any","rules":[{"field":"event.order.completed","operator":"within","value":"30d","filter":{"match":"all","rules":[{"field":"data.total","operator":"between","value":[10,50]}]}}]}]},
 		"contact_count":null,"counted_at":null,"created_at":"2026-10-10T09:00:00.000Z","updated_at":"2026-10-10T09:00:00.000Z"}`)
 	if segment.Type != "smart" || segment.Conditions.Match != "none" || segment.Conditions.Rules[0].Operator != "fuzzy" ||
 		segment.Conditions.Rules[0].Value != nil || segment.Conditions.Rules[2].Match != SegmentMatchAny || segment.Conditions.Rules[2].Rules[0].Filter.Rules[0].Operator != OperatorBetween || segment.ContactCount != nil || segment.Alias != nil || segment.Description != nil {
@@ -1095,8 +1095,8 @@ func TestDecodesAutomations(t *testing.T) {
 	check := steps["s4"].Paths[0]
 	rule, group := check.Conditions.Rules[0], check.Conditions.Rules[1]
 	if *check.Name != "Paid" || steps["s4"].No != nil || check.Conditions.Match != SegmentMatchAll || rule.Field != "event.order.completed" ||
-		rule.Operator != OperatorAtLeast || rule.Value.(map[string]any)["count"] != 2.0 || rule.Filter.Rules[0].Field != "data.total" ||
-		group.Match != SegmentMatchAny || group.Rules[0].Operator != OperatorEndsWith || group.Rules[0].Value != "@acme.dev" {
+		rule.Operator != AutomationOperatorAtLeast || rule.Value.(map[string]any)["count"] != 2.0 || rule.Filter.Rules[0].Field != "data.total" ||
+		group.Match != SegmentMatchAny || group.Rules[0].Operator != AutomationOperatorEndsWith || group.Rules[0].Value != "@acme.dev" {
 		t.Fatalf("conditions = %+v", check.Conditions)
 	}
 

@@ -50,12 +50,6 @@ const (
 	OperatorInNext             SegmentOperator = "in_next"
 	OperatorMoreThanAgo        SegmentOperator = "more_than_ago"
 	OperatorAnniversary        SegmentOperator = "anniversary"
-	OperatorHappened           SegmentOperator = "happened"
-	OperatorNotHappened        SegmentOperator = "not_happened"
-	OperatorOpened             SegmentOperator = "opened"
-	OperatorNotOpened          SegmentOperator = "not_opened"
-	OperatorClicked            SegmentOperator = "clicked"
-	OperatorNotClicked         SegmentOperator = "not_clicked"
 )
 
 type RuleWindow struct {
