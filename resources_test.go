@@ -1281,7 +1281,7 @@ func TestListsWithoutPages(t *testing.T) {
 }
 
 func TestDecodesAPIKeys(t *testing.T) {
-	page := decode[APIKeyPage](t, `{"data":[{"id":"api_1","name":"Production","prefix":"ibx","short_token":"Q2pX7aN4","created_at":"2026-10-21T09:00:00.000Z",
+	page := decode[APIKeyPage](t, `{"data":[{"id":"api_1","name":"Production","created_at":"2026-10-21T09:00:00.000Z",
 		"last_used_at":null,"status":"active","permission":"custom","scopes":["emails:write"],"domain_id":"dom_1","domain_name":"acme.dev","expires_at":null}],
 		"prev_cursor":null,"next_cursor":"cur_2","total":4}`)
 	if page.Total != 4 || *page.NextCursor != "cur_2" || page.Data[0].Status != APIKeyActive || page.Data[0].Permission != PermissionCustom ||
@@ -1289,14 +1289,14 @@ func TestDecodesAPIKeys(t *testing.T) {
 		t.Fatalf("page = %+v", page)
 	}
 
-	detail := decode[APIKeyDetail](t, `{"id":"api_1","name":"Production","prefix":"ibx","short_token":"Q2pX7aN4","created_at":"2026-10-21T09:00:00.000Z",
+	detail := decode[APIKeyDetail](t, `{"id":"api_1","name":"Production","created_at":"2026-10-21T09:00:00.000Z",
 		"last_used_at":"2026-10-21T11:42:08.000Z","status":"inactive","permission":"full","scopes":[],"domain_id":null,"ip_allowlist":[],"allowed_events":[],
-		"expires_at":null,"creator_name":"Suhasinee Phan","previous_short_token":"Hk3Lm9Qz","previous_expires_at":"2026-10-21T10:00:00.000Z","domain_name":null,
+		"expires_at":null,"creator_name":"Suhasinee Phan","previous_expires_at":"2026-10-21T10:00:00.000Z","domain_name":null,
 		"sent_last_30_days":1204,"delivered_last_30_days":1196,"bounced_last_30_days":3,"requests_last_30_days":1310,"errors_last_30_days":4,"requests_per_second":10,
 		"recent_emails":[{"id":"eml_1","to":["suhasinee@example.com"],"subject":"Your receipt","status":"delivered","created_at":"2026-10-21T11:42:08.000Z"}],
 		"recent_requests":[{"request_id":"req_1","method":"POST","path":"/v1/emails","status":200,"duration_ms":48,"ip_address":"203.0.113.10",
 			"occurred_at":"2026-10-21T11:42:08.000Z"}]}`)
-	if detail.Status != APIKeyInactive || *detail.CreatorName != "Suhasinee Phan" || *detail.PreviousShortToken != "Hk3Lm9Qz" || detail.PreviousExpiresAt == nil ||
+	if detail.Status != APIKeyInactive || *detail.CreatorName != "Suhasinee Phan" || detail.PreviousExpiresAt == nil ||
 		detail.DomainName != nil || detail.SentLast30Days != 1204 || detail.DeliveredLast30Days != 1196 || detail.BouncedLast30Days != 3 ||
 		detail.RequestsLast30Days != 1310 || detail.ErrorsLast30Days != 4 || detail.RequestsPerSecond != 10 ||
 		detail.RecentEmails[0].Status != EmailDelivered || detail.RecentEmails[0].To[0] != "suhasinee@example.com" ||
@@ -1304,19 +1304,19 @@ func TestDecodesAPIKeys(t *testing.T) {
 		t.Fatalf("detail = %+v", detail)
 	}
 
-	created := decode[CreatedAPIKey](t, `{"id":"api_1","workspace_id":"ws_1","creator_id":"usr_1","name":"Browser","prefix":"ibx","short_token":"Q2pX7aN4",
-		"long_token":"MfKQ9r1GKG3tZ8vQ2pX7aN4b","status":"active","permission":"tracking","scopes":[],"domain_id":null,"ip_allowlist":["203.0.113.10"],
-		"allowed_events":["order.completed"],"signing_secret":"sig_abc","expires_at":"2027-01-19T09:00:00.000Z","previous_short_token":null,
-		"previous_long_token":null,"previous_expires_at":null,"last_used_at":null,"created_at":"2026-10-21T09:00:00.000Z","updated_at":"2026-10-21T09:00:00.000Z"}`)
-	if created.LongToken != "MfKQ9r1GKG3tZ8vQ2pX7aN4b" || *created.SigningSecret != "sig_abc" || created.Permission != PermissionTracking ||
+	created := decode[CreatedAPIKey](t, `{"id":"api_1","workspace_id":"ws_1","creator_id":"usr_1","name":"Browser",
+		"token":"ibx_Q2pX7aN4_MfKQ9r1GKG3tZ8vQ2pX7aN4b","status":"active","permission":"tracking","scopes":[],"domain_id":null,"ip_allowlist":["203.0.113.10"],
+		"allowed_events":["order.completed"],"signing_secret":"sig_abc","expires_at":"2027-01-19T09:00:00.000Z",
+		"previous_expires_at":null,"last_used_at":null,"created_at":"2026-10-21T09:00:00.000Z","updated_at":"2026-10-21T09:00:00.000Z"}`)
+	if created.Token != "ibx_Q2pX7aN4_MfKQ9r1GKG3tZ8vQ2pX7aN4b" || *created.SigningSecret != "sig_abc" || created.Permission != PermissionTracking ||
 		created.WorkspaceID != "ws_1" || created.CreatorID != "usr_1" || created.AllowedEvents[0] != "order.completed" || created.IPAllowlist[0] != "203.0.113.10" ||
-		created.DomainID != nil || created.ExpiresAt == nil || created.PreviousLongToken != nil || created.LastUsedAt != nil || created.UpdatedAt.IsZero() {
+		created.DomainID != nil || created.ExpiresAt == nil || created.LastUsedAt != nil || created.UpdatedAt.IsZero() {
 		t.Fatalf("created = %+v", created)
 	}
 
-	rolled := decode[RolledAPIKey](t, `{"id":"api_1","name":"Production","prefix":"ibx","short_token":"Hk3Lm9Qz","previous_expires_at":"2026-10-21T10:00:00.000Z",
-		"long_token":"Vb7Rt2Wq5Xn8Ys1Za4Pc6Md0","signing_secret":null}`)
-	if rolled.ID != "api_1" || rolled.ShortToken != "Hk3Lm9Qz" || rolled.LongToken != "Vb7Rt2Wq5Xn8Ys1Za4Pc6Md0" || rolled.PreviousExpiresAt == nil ||
+	rolled := decode[RolledAPIKey](t, `{"id":"api_1","name":"Production","previous_expires_at":"2026-10-21T10:00:00.000Z",
+		"token":"ibx_Hk3Lm9Qz_Vb7Rt2Wq5Xn8Ys1Za4Pc6Md0","signing_secret":null}`)
+	if rolled.ID != "api_1" || rolled.Token != "ibx_Hk3Lm9Qz_Vb7Rt2Wq5Xn8Ys1Za4Pc6Md0" || rolled.PreviousExpiresAt == nil ||
 		rolled.SigningSecret != nil {
 		t.Fatalf("rolled = %+v", rolled)
 	}

@@ -59,8 +59,6 @@ type ListAPIKeysParams struct {
 type APIKeyListItem struct {
 	ID         string           `json:"id"`
 	Name       string           `json:"name"`
-	Prefix     string           `json:"prefix"`
-	ShortToken string           `json:"short_token"`
 	CreatedAt  time.Time        `json:"created_at"`
 	LastUsedAt *time.Time       `json:"last_used_at"`
 	Status     APIKeyStatus     `json:"status"`
@@ -99,8 +97,6 @@ type APIKeyRecentRequest struct {
 type APIKeyDetail struct {
 	ID                  string                `json:"id"`
 	Name                string                `json:"name"`
-	Prefix              string                `json:"prefix"`
-	ShortToken          string                `json:"short_token"`
 	CreatedAt           time.Time             `json:"created_at"`
 	LastUsedAt          *time.Time            `json:"last_used_at"`
 	Status              APIKeyStatus          `json:"status"`
@@ -111,7 +107,6 @@ type APIKeyDetail struct {
 	AllowedEvents       []string              `json:"allowed_events"`
 	ExpiresAt           *time.Time            `json:"expires_at"`
 	CreatorName         *string               `json:"creator_name"`
-	PreviousShortToken  *string               `json:"previous_short_token"`
 	PreviousExpiresAt   *time.Time            `json:"previous_expires_at"`
 	DomainName          *string               `json:"domain_name"`
 	SentLast30Days      int                   `json:"sent_last_30_days"`
@@ -139,35 +134,29 @@ type RollAPIKeyParams struct {
 }
 
 type CreatedAPIKey struct {
-	ID                 string           `json:"id"`
-	WorkspaceID        string           `json:"workspace_id"`
-	CreatorID          string           `json:"creator_id"`
-	Name               string           `json:"name"`
-	Prefix             string           `json:"prefix"`
-	ShortToken         string           `json:"short_token"`
-	LongToken          string           `json:"long_token"`
-	Status             APIKeyStatus     `json:"status"`
-	Permission         APIKeyPermission `json:"permission"`
-	Scopes             []APIKeyScope    `json:"scopes"`
-	DomainID           *string          `json:"domain_id"`
-	IPAllowlist        []string         `json:"ip_allowlist"`
-	AllowedEvents      []string         `json:"allowed_events"`
-	SigningSecret      *string          `json:"signing_secret"`
-	ExpiresAt          *time.Time       `json:"expires_at"`
-	PreviousShortToken *string          `json:"previous_short_token"`
-	PreviousLongToken  *string          `json:"previous_long_token"`
-	PreviousExpiresAt  *time.Time       `json:"previous_expires_at"`
-	LastUsedAt         *time.Time       `json:"last_used_at"`
-	CreatedAt          time.Time        `json:"created_at"`
-	UpdatedAt          time.Time        `json:"updated_at"`
+	ID                string           `json:"id"`
+	WorkspaceID       string           `json:"workspace_id"`
+	CreatorID         string           `json:"creator_id"`
+	Name              string           `json:"name"`
+	Token             string           `json:"token"`
+	Status            APIKeyStatus     `json:"status"`
+	Permission        APIKeyPermission `json:"permission"`
+	Scopes            []APIKeyScope    `json:"scopes"`
+	DomainID          *string          `json:"domain_id"`
+	IPAllowlist       []string         `json:"ip_allowlist"`
+	AllowedEvents     []string         `json:"allowed_events"`
+	SigningSecret     *string          `json:"signing_secret"`
+	ExpiresAt         *time.Time       `json:"expires_at"`
+	PreviousExpiresAt *time.Time       `json:"previous_expires_at"`
+	LastUsedAt        *time.Time       `json:"last_used_at"`
+	CreatedAt         time.Time        `json:"created_at"`
+	UpdatedAt         time.Time        `json:"updated_at"`
 }
 
 type RolledAPIKey struct {
 	ID                string     `json:"id"`
 	Name              string     `json:"name"`
-	Prefix            string     `json:"prefix"`
-	ShortToken        string     `json:"short_token"`
-	LongToken         string     `json:"long_token"`
+	Token             string     `json:"token"`
 	PreviousExpiresAt *time.Time `json:"previous_expires_at"`
 	SigningSecret     *string    `json:"signing_secret"`
 }
