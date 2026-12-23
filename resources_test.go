@@ -857,8 +857,8 @@ func TestInboxRoutes(t *testing.T) {
 
 func TestMessageRoutes(t *testing.T) {
 	checkRoutes(t, []route{
-		{method: "GET", path: "/v1/messages", query: "inbox_id=inb_1&per_page=5&search=refund&status=held%2Cfailed&tag=billing", call: func(ctx context.Context, c *Client) error {
-			return ignore(c.Messages.List(ctx, ListMessagesParams{Status: []MessageStatus{MessageHeld, MessageFailed}, InboxID: "inb_1", Search: "refund", Tag: "billing", PerPage: 5}))
+		{method: "GET", path: "/v1/messages", query: "direction=asc&inbox_id=inb_1&per_page=5&search=refund&status=held%2Cfailed&tag=billing", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.List(ctx, ListMessagesParams{Status: []MessageStatus{MessageHeld, MessageFailed}, InboxID: "inb_1", Search: "refund", Tag: "billing", Direction: "asc", PerPage: 5}))
 		}},
 		{method: "GET", path: "/v1/messages/msg_1", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Messages.Get(ctx, "msg_1"))
@@ -877,6 +877,9 @@ func TestMessageRoutes(t *testing.T) {
 		}},
 		{method: "GET", path: "/v1/messages/tags", query: "search=bil", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Messages.Tags(ctx, MessageTagsParams{Search: "bil"}))
+		{method: "POST", path: "/v1/messages/msg_1/retry", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Messages.Retry(ctx, "msg_1"))
+		}},
 		}},
 		{method: "GET", path: "/v1/messages/msg_1/notes", query: "per_page=10", call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Messages.ListNotes(ctx, "msg_1", PageParams{PerPage: 10}))

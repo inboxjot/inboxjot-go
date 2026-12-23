@@ -21,13 +21,14 @@ const (
 )
 
 type ListMessagesParams struct {
-	Status  []MessageStatus
-	InboxID string
-	Search  string
-	Tag     string
-	After   string
-	Before  string
-	PerPage int
+	Status    []MessageStatus
+	InboxID   string
+	Search    string
+	Tag       string
+	Direction string // "asc" or "desc"
+	After     string
+	Before    string
+	PerPage   int
 }
 
 type UpdateMessageParams struct {
@@ -203,6 +204,7 @@ func (s *MessageService) List(ctx context.Context, params ListMessagesParams, op
 	setQuery(query, "inbox_id", params.InboxID)
 	setQuery(query, "search", params.Search)
 	setQuery(query, "tag", params.Tag)
+	setQuery(query, "direction", params.Direction)
 	setPage(query, params.After, params.Before, params.PerPage)
 
 	return call[MessagePage](ctx, s.client, http.MethodGet, withQuery("/v1/messages", query), nil, opts)
@@ -218,6 +220,10 @@ func (s *MessageService) Update(ctx context.Context, messageID string, params Up
 
 func (s *MessageService) Release(ctx context.Context, messageID string, opts ...RequestOption) (*MessageDetail, error) {
 	return call[MessageDetail](ctx, s.client, http.MethodPost, buildPath("messages", messageID, "release"), nil, opts)
+}
+
+func (s *MessageService) Retry(ctx context.Context, messageID string, opts ...RequestOption) (*MessageDetail, error) {
+	return call[MessageDetail](ctx, s.client, http.MethodPost, buildPath("messages", messageID, "retry"), nil, opts)
 }
 
 func (s *MessageService) Reply(ctx context.Context, messageID string, params ReplyMessageParams, opts ...RequestOption) (*SendEmailResponse, error) {
