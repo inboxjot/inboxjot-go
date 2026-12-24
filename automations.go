@@ -58,7 +58,7 @@ const (
 type ListAutomationsParams struct {
 	Query     string
 	Status    []AutomationStatus
-	Sort      string // "updated", "name" or "entered"
+	Sort      string // "updated", "created", "name" or "entered"
 	Direction string // "asc" or "desc"
 	After     string
 	Before    string

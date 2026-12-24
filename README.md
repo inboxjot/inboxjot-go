@@ -55,6 +55,7 @@ client.Templates.Publish(ctx, "tpl_...")
 client.Segments.AddMembers(ctx, "seg_...", inboxjot.AddSegmentMembersParams{ContactIDs: []string{"con_..."}})
 
 client.Suppressions.Create(ctx, inboxjot.CreateSuppressionsParams{Emails: []string{"jane@example.com"}})
+client.BlockedPatterns.Create(ctx, inboxjot.CreateBlockedPatternParams{Pattern: "*@example.com"})
 client.Stats.Get(ctx, inboxjot.GetStatsParams{From: "2026-11-01", To: "2026-11-30", DomainIDs: []string{"dom_..."}})
 client.Logs.List(ctx, inboxjot.ListLogsParams{Outcome: inboxjot.LogFailed})
 client.Emails.ListEvents(ctx, "eml_...")
@@ -80,7 +81,7 @@ image, err := client.Images.Upload(ctx, inboxjot.UploadImageParams{File: file, F
 
 To import contacts from a CSV file, call `ContactImports.CreateUploadURL`, `PUT` the file to the `UploadURL`, then call `ContactImports.Create` with the `Key` as `FileKey`. `ContactImports.List`, `ContactProperties.List` and `Exports.List` have no pages and return a slice.
 
-The client covers the whole public API: `Emails`, `Contacts`, `ContactImports`, `ContactProperties`, `Events`, `Campaigns`, `Automations`, `Templates`, `Domains`, `Images`, `Segments`, `Topics`, `Brands`, `Suppressions`, `Webhooks`, `WebhookDeliveries`, `Inboxes`, `Messages`, `Threads`, `APIKeys`, `Logs`, `Stats` and `Exports`. The [API reference](https://inboxjot.com/docs) lists every endpoint and field.
+The client covers the whole public API: `Emails`, `Contacts`, `ContactImports`, `ContactProperties`, `Events`, `Campaigns`, `Automations`, `Templates`, `Domains`, `Images`, `Segments`, `Topics`, `Brands`, `Suppressions`, `BlockedPatterns`, `Webhooks`, `WebhookDeliveries`, `Inboxes`, `Messages`, `Threads`, `APIKeys`, `Logs`, `Stats` and `Exports`. The [API reference](https://inboxjot.com/docs) lists every endpoint and field.
 
 ### Receive Email
 

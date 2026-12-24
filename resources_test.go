@@ -1256,6 +1256,32 @@ func TestSuppressionRoutes(t *testing.T) {
 	})
 }
 
+func TestBlockedPatternRoutes(t *testing.T) {
+	checkRoutes(t, []route{
+		{method: "GET", path: "/v1/blocked-patterns", query: "after=cur_1&direction=asc&per_page=5&query=acme&sort=pattern", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.BlockedPatterns.List(ctx, ListBlockedPatternsParams{Query: "acme", Sort: "pattern", Direction: "asc", After: "cur_1", PerPage: 5}))
+		}},
+		{method: "POST", path: "/v1/blocked-patterns", body: `{"pattern":"*@acme.dev"}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.BlockedPatterns.Create(ctx, CreateBlockedPatternParams{Pattern: "*@acme.dev"}))
+		}},
+		{method: "PATCH", path: "/v1/blocked-patterns/bpt_1", body: `{"description":null}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.BlockedPatterns.Update(ctx, "bpt_1", UpdateBlockedPatternParams{Description: Null[string]()}))
+		}},
+		{method: "DELETE", path: "/v1/blocked-patterns/bpt_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.BlockedPatterns.Delete(ctx, "bpt_1"))
+		}},
+	})
+}
+
+func TestDecodesBlockedPatterns(t *testing.T) {
+	page := decode[BlockedPatternPage](t, `{"data":[{"id":"bpt_1","pattern":"*@acme.dev","description":"Competitor","creator_name":null,
+		"created_at":"2026-12-24T08:30:00.000Z","updated_at":"2026-12-25T08:30:00.000Z"}],"prev_cursor":null,"next_cursor":"cur_2"}`)
+	pattern := page.Data[0]
+	if pattern.Pattern != "*@acme.dev" || *pattern.Description != "Competitor" || pattern.CreatorName != nil || pattern.CreatedAt.IsZero() || pattern.UpdatedAt.IsZero() || *page.NextCursor != "cur_2" {
+		t.Fatalf("page = %+v", page)
+	}
+}
+
 func TestWebhookDeliveryRoutes(t *testing.T) {
 	checkRoutes(t, []route{
 		{method: "GET", path: "/v1/webhook-deliveries", query: "after=cur_1&direction=asc&endpoint_id=ep_1%2Cep_2&event_type=email.bounced%2Cemail.delivered&outcome=retrying&per_page=5&query=evt_1", call: func(ctx context.Context, c *Client) error {

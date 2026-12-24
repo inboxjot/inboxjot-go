@@ -53,6 +53,7 @@ type Client struct {
 	Topics            *TopicService
 	Brands            *BrandService
 	Suppressions      *SuppressionService
+	BlockedPatterns   *BlockedPatternService
 	Webhooks          *WebhookService
 	WebhookDeliveries *WebhookDeliveryService
 	Inboxes           *InboxService
@@ -129,6 +130,7 @@ func NewClient(apiKey string, opts ...Option) *Client {
 	c.Topics = &TopicService{c}
 	c.Brands = &BrandService{c}
 	c.Suppressions = &SuppressionService{c}
+	c.BlockedPatterns = &BlockedPatternService{c}
 	c.Webhooks = &WebhookService{c}
 	c.WebhookDeliveries = &WebhookDeliveryService{c}
 	c.Inboxes = &InboxService{c}

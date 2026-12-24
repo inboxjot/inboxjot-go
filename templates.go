@@ -60,7 +60,7 @@ type UpdateTemplateParams struct {
 
 type ListTemplatesParams struct {
 	Query     string
-	Sort      string // "updated" or "name"
+	Sort      string // "updated", "created" or "name"
 	Direction string // "asc" or "desc"
 	After     string
 	Before    string
