@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -928,7 +927,7 @@ func TestAutomationRoutes(t *testing.T) {
 			return ignore(c.Automations.UpdateStatus(ctx, "aut_1", UpdateAutomationStatusParams{Status: AutomationOn}))
 		}},
 		{method: "POST", path: "/v1/automations", body: `{"name":"Welcome","trigger":{"type":"event","event":"user.created"},"steps":{` +
-			`"s1":{"id":"s1","paths":[{"event":"order.paid","next":null}],"timeout_amount":2,"timeout_unit":"days","type":"wait_for_event"}},` +
+			`"s1":{"id":"s1","next":null,"paths":[{"name":null,"event":"order.paid","conditions":null,"percent":0,"next":null}],"timeout_amount":2,"timeout_next":null,"timeout_unit":"days","type":"wait_for_event"}},` +
 			`"first_step_id":"s1","exit":{"conditions":{"match":"all","rules":[{"field":"email","operator":"is_set"}]}}}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Automations.Create(ctx, CreateAutomationParams{
 				Name:    "Welcome",
@@ -1070,9 +1069,9 @@ func TestEncodesEveryAutomationStep(t *testing.T) {
 	steps := []string{
 		`{"from":"","id":"s","next":"n","subject":"","template_id":null,"type":"send_email"}`,
 		`{"amount":0,"id":"s","next":null,"type":"wait","unit":"days","window":{"days":["mon"],"start":"09:00","end":"17:00","time_zone":"UTC"}}`,
-		`{"id":"s","on_timeout":"branch","paths":[{"event":"order.paid","next":null}],"timeout_amount":2,"timeout_next":"n","timeout_unit":"days","type":"wait_for_event"}`,
-		`{"id":"s","no":null,"paths":[{"conditions":{"match":"all","rules":[]},"name":"Pro","next":null}],"type":"check_if"}`,
-		`{"id":"s","paths":[{"next":"n","percent":0},{"next":null,"percent":100}],"type":"random_split"}`,
+		`{"id":"s","next":null,"on_timeout":"branch","paths":[{"name":null,"event":"order.paid","conditions":null,"percent":0,"next":null}],"timeout_amount":2,"timeout_next":"n","timeout_unit":"days","type":"wait_for_event"}`,
+		`{"id":"s","next":null,"no":null,"paths":[{"name":"Pro","event":"","conditions":{"match":"all","rules":[]},"percent":0,"next":null}],"type":"check_if"}`,
+		`{"id":"s","next":null,"paths":[{"name":null,"event":"","conditions":null,"percent":40,"next":"n"}],"type":"random_split"}`,
 		`{"field":"plan","id":"s","next":null,"type":"update_contact","value":""}`,
 		`{"action":"subscribe","id":"s","next":null,"topic_id":"top_1","type":"update_topic"}`,
 		`{"action":"add","id":"s","next":null,"segment_id":null,"type":"update_segment"}`,
@@ -1080,15 +1079,10 @@ func TestEncodesEveryAutomationStep(t *testing.T) {
 	}
 	for _, want := range steps {
 		got, err := json.Marshal(decode[AutomationStep](t, want))
-		if err != nil || !sameJSON(t, string(got), want) {
+		if err != nil || string(got) != want {
 			t.Errorf("step = %s, want %s, %v", got, want, err)
 		}
 	}
-}
-
-func sameJSON(t *testing.T, got, want string) bool {
-	t.Helper()
-	return reflect.DeepEqual(decode[map[string]any](t, got), decode[map[string]any](t, want))
 }
 
 func TestDecodesAutomations(t *testing.T) {

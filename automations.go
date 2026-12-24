@@ -207,32 +207,23 @@ type AutomationStep struct {
 
 // MarshalJSON writes only the fields that belong to the type of the step.
 func (s AutomationStep) MarshalJSON() ([]byte, error) {
-	body := map[string]any{"id": s.ID, "type": s.Type}
-	if s.Type != StepCheckIf && s.Type != StepRandomSplit && s.Type != StepWaitForEvent {
-		body["next"] = s.Next
-	}
+	body := map[string]any{"id": s.ID, "type": s.Type, "next": s.Next}
 
 	switch s.Type {
 	case StepSendEmail:
 		body["template_id"], body["from"], body["subject"] = s.TemplateID, s.From, s.Subject
 	case StepWait:
-		body["amount"], body["unit"] = s.Amount, s.Unit
-		if s.Window != nil {
-			body["window"] = s.Window
-		}
+		body["amount"], body["unit"], body["window"] = s.Amount, s.Unit, s.Window
 	case StepWaitForEvent:
-		body["paths"] = s.encodePaths()
+		body["paths"], body["timeout_next"] = s.Paths, s.TimeoutNext
 		body["timeout_amount"], body["timeout_unit"] = s.TimeoutAmount, s.TimeoutUnit
 		if s.OnTimeout != "" {
 			body["on_timeout"] = s.OnTimeout
 		}
-		if s.TimeoutNext != nil {
-			body["timeout_next"] = s.TimeoutNext
-		}
 	case StepCheckIf:
-		body["paths"], body["no"] = s.encodePaths(), s.No
+		body["paths"], body["no"] = s.Paths, s.No
 	case StepRandomSplit:
-		body["paths"] = s.encodePaths()
+		body["paths"] = s.Paths
 	case StepUpdateContact:
 		body["field"], body["value"] = s.Field, s.Value
 	case StepUpdateTopic:
@@ -247,28 +238,6 @@ func (s AutomationStep) MarshalJSON() ([]byte, error) {
 	}
 
 	return json.Marshal(body)
-}
-
-func (s AutomationStep) encodePaths() []map[string]any {
-	paths := make([]map[string]any, 0, len(s.Paths))
-	for _, path := range s.Paths {
-		body := map[string]any{"next": path.Next}
-		if path.Name != nil {
-			body["name"] = path.Name
-		}
-		if s.Type == StepWaitForEvent {
-			body["event"] = path.Event
-		}
-		if s.Type == StepRandomSplit {
-			body["percent"] = path.Percent
-		}
-		if path.Conditions != nil {
-			body["conditions"] = path.Conditions
-		}
-		paths = append(paths, body)
-	}
-
-	return paths
 }
 
 type AutomationExitEvent struct {
