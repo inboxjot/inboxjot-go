@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -926,6 +927,29 @@ func TestAutomationRoutes(t *testing.T) {
 		{method: "POST", path: "/v1/automations/aut_1/status", body: `{"status":"on"}`, call: func(ctx context.Context, c *Client) error {
 			return ignore(c.Automations.UpdateStatus(ctx, "aut_1", UpdateAutomationStatusParams{Status: AutomationOn}))
 		}},
+		{method: "POST", path: "/v1/automations", body: `{"name":"Welcome","trigger":{"type":"event","event":"user.created"},"steps":{` +
+			`"s1":{"id":"s1","paths":[{"event":"order.paid","next":null}],"timeout_amount":2,"timeout_unit":"days","type":"wait_for_event"}},` +
+			`"first_step_id":"s1","exit":{"conditions":{"match":"all","rules":[{"field":"email","operator":"is_set"}]}}}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Automations.Create(ctx, CreateAutomationParams{
+				Name:    "Welcome",
+				Trigger: &AutomationTrigger{Type: TriggerEvent, Event: "user.created"},
+				Steps: map[string]AutomationStep{"s1": {
+					ID: "s1", Type: StepWaitForEvent, Paths: []AutomationPath{{Event: "order.paid"}}, TimeoutAmount: 2, TimeoutUnit: WaitDays,
+				}},
+				FirstStepID: "s1",
+				Exit: &AutomationExit{Conditions: &AutomationConditions{
+					Match: SegmentMatchAll, Rules: []AutomationCondition{{Field: "email", Operator: AutomationOperatorIsSet}},
+				}},
+			}))
+		}},
+		{method: "PATCH", path: "/v1/automations/aut_1", body: `{"steps":{},"first_step_id":null,"exit":null,"exit_waiting_contacts":true}`, call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Automations.Update(ctx, "aut_1", UpdateAutomationParams{
+				Steps: map[string]AutomationStep{}, FirstStepID: Null[string](), Exit: Null[AutomationExit](), ExitWaitingContacts: true,
+			}, WithIfMatch(`"v1"`)))
+		}},
+		{method: "DELETE", path: "/v1/automations/aut_1", call: func(ctx context.Context, c *Client) error {
+			return ignore(c.Automations.Delete(ctx, "aut_1"))
+		}},
 	})
 }
 
@@ -1040,6 +1064,31 @@ func TestDecodesThreads(t *testing.T) {
 		detail.Messages[1].To[0] != "riti@example.com" || detail.Messages[1].At.IsZero() {
 		t.Fatalf("detail = %+v", detail)
 	}
+}
+
+func TestEncodesEveryAutomationStep(t *testing.T) {
+	steps := []string{
+		`{"from":"","id":"s","next":"n","subject":"","template_id":null,"type":"send_email"}`,
+		`{"amount":0,"id":"s","next":null,"type":"wait","unit":"days","window":{"days":["mon"],"start":"09:00","end":"17:00","time_zone":"UTC"}}`,
+		`{"id":"s","on_timeout":"branch","paths":[{"event":"order.paid","next":null}],"timeout_amount":2,"timeout_next":"n","timeout_unit":"days","type":"wait_for_event"}`,
+		`{"id":"s","no":null,"paths":[{"conditions":{"match":"all","rules":[]},"name":"Pro","next":null}],"type":"check_if"}`,
+		`{"id":"s","paths":[{"next":"n","percent":0},{"next":null,"percent":100}],"type":"random_split"}`,
+		`{"field":"plan","id":"s","next":null,"type":"update_contact","value":""}`,
+		`{"action":"subscribe","id":"s","next":null,"topic_id":"top_1","type":"update_topic"}`,
+		`{"action":"add","id":"s","next":null,"segment_id":null,"type":"update_segment"}`,
+		`{"data":{"plan":"pro"},"event":"trial.started","id":"s","next":null,"type":"track_event"}`,
+	}
+	for _, want := range steps {
+		got, err := json.Marshal(decode[AutomationStep](t, want))
+		if err != nil || !sameJSON(t, string(got), want) {
+			t.Errorf("step = %s, want %s, %v", got, want, err)
+		}
+	}
+}
+
+func sameJSON(t *testing.T, got, want string) bool {
+	t.Helper()
+	return reflect.DeepEqual(decode[map[string]any](t, got), decode[map[string]any](t, want))
 }
 
 func TestDecodesAutomations(t *testing.T) {

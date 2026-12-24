@@ -2,6 +2,7 @@ package inboxjot
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"time"
@@ -64,6 +65,34 @@ type ListAutomationsParams struct {
 	PerPage   int
 }
 
+type CreateAutomationParams struct {
+	Name        string             `json:"name"`
+	Description string             `json:"description,omitempty"`
+	Trigger     *AutomationTrigger `json:"trigger,omitempty"`
+	// Steps holds each step by its id. The ID of a step is the same as its key.
+	Steps map[string]AutomationStep `json:"steps,omitempty"`
+	// FirstStepID is required when there are steps.
+	FirstStepID  string          `json:"first_step_id,omitempty"`
+	Exit         *AutomationExit `json:"exit,omitempty"`
+	AllowReentry bool            `json:"allow_reentry,omitempty"`
+}
+
+// UpdateAutomationParams changes the fields that are set.
+type UpdateAutomationParams struct {
+	Name        Nullable[string]            `json:"name,omitzero"`
+	Description Nullable[string]            `json:"description,omitzero"`
+	Trigger     Nullable[AutomationTrigger] `json:"trigger,omitzero"`
+	// Steps replaces every step. Keep the ids of the steps that stay.
+	Steps       map[string]AutomationStep `json:"steps,omitzero"`
+	FirstStepID Nullable[string]          `json:"first_step_id,omitzero"`
+	// Exit is what ends a run early. Null[AutomationExit]() removes it.
+	Exit         Nullable[AutomationExit] `json:"exit,omitzero"`
+	AllowReentry *bool                    `json:"allow_reentry,omitempty"`
+	// ExitWaitingContacts removes a step where contacts wait. They leave when the
+	// automation turns on again. Without it, the update fails with ErrContactsWaiting.
+	ExitWaitingContacts bool `json:"exit_waiting_contacts,omitempty"`
+}
+
 type UpdateAutomationStatusParams struct {
 	Status AutomationStatus `json:"status"`
 }
@@ -107,12 +136,12 @@ const (
 
 // AutomationCondition is one rule, or a group of rules when Rules is set.
 type AutomationCondition struct {
-	Field    string                `json:"field"`
-	Operator AutomationOperator    `json:"operator"`
-	Value    any                   `json:"value"`
-	Filter   *AutomationConditions `json:"filter"`
-	Match    SegmentMatch          `json:"match"`
-	Rules    []AutomationCondition `json:"rules"`
+	Field    string                `json:"field,omitempty"`
+	Operator AutomationOperator    `json:"operator,omitempty"`
+	Value    any                   `json:"value,omitempty"`
+	Filter   *AutomationConditions `json:"filter,omitempty"`
+	Match    SegmentMatch          `json:"match,omitempty"`
+	Rules    []AutomationCondition `json:"rules,omitempty"`
 }
 
 type AutomationConditions struct {
@@ -124,14 +153,14 @@ type AutomationConditions struct {
 type AutomationTrigger struct {
 	Type       AutomationTriggerType `json:"type"`
 	Event      string                `json:"event"`
-	Conditions *AutomationConditions `json:"conditions"`
-	TopicID    string                `json:"topic_id"`
-	SegmentID  string                `json:"segment_id"`
-	Property   string                `json:"property"`
-	OffsetDays int                   `json:"offset_days"`
-	Time       string                `json:"time"`
-	TimeZone   string                `json:"time_zone"`
-	Yearly     bool                  `json:"yearly"`
+	Conditions *AutomationConditions `json:"conditions,omitempty"`
+	TopicID    string                `json:"topic_id,omitempty"`
+	SegmentID  string                `json:"segment_id,omitempty"`
+	Property   string                `json:"property,omitempty"`
+	OffsetDays int                   `json:"offset_days,omitempty"`
+	Time       string                `json:"time,omitempty"`
+	TimeZone   string                `json:"time_zone,omitempty"`
+	Yearly     bool                  `json:"yearly,omitempty"`
 }
 
 type WaitWindow struct {
@@ -176,14 +205,80 @@ type AutomationStep struct {
 	Data          map[string]string  `json:"data"`
 }
 
+// MarshalJSON writes only the fields that belong to the type of the step.
+func (s AutomationStep) MarshalJSON() ([]byte, error) {
+	body := map[string]any{"id": s.ID, "type": s.Type}
+	if s.Type != StepCheckIf && s.Type != StepRandomSplit && s.Type != StepWaitForEvent {
+		body["next"] = s.Next
+	}
+
+	switch s.Type {
+	case StepSendEmail:
+		body["template_id"], body["from"], body["subject"] = s.TemplateID, s.From, s.Subject
+	case StepWait:
+		body["amount"], body["unit"] = s.Amount, s.Unit
+		if s.Window != nil {
+			body["window"] = s.Window
+		}
+	case StepWaitForEvent:
+		body["paths"] = s.encodePaths()
+		body["timeout_amount"], body["timeout_unit"] = s.TimeoutAmount, s.TimeoutUnit
+		if s.OnTimeout != "" {
+			body["on_timeout"] = s.OnTimeout
+		}
+		if s.TimeoutNext != nil {
+			body["timeout_next"] = s.TimeoutNext
+		}
+	case StepCheckIf:
+		body["paths"], body["no"] = s.encodePaths(), s.No
+	case StepRandomSplit:
+		body["paths"] = s.encodePaths()
+	case StepUpdateContact:
+		body["field"], body["value"] = s.Field, s.Value
+	case StepUpdateTopic:
+		body["action"], body["topic_id"] = s.Action, s.TopicID
+	case StepUpdateSegment:
+		body["action"], body["segment_id"] = s.Action, s.SegmentID
+	case StepTrackEvent:
+		body["event"] = s.Event
+		if s.Data != nil {
+			body["data"] = s.Data
+		}
+	}
+
+	return json.Marshal(body)
+}
+
+func (s AutomationStep) encodePaths() []map[string]any {
+	paths := make([]map[string]any, 0, len(s.Paths))
+	for _, path := range s.Paths {
+		body := map[string]any{"next": path.Next}
+		if path.Name != nil {
+			body["name"] = path.Name
+		}
+		if s.Type == StepWaitForEvent {
+			body["event"] = path.Event
+		}
+		if s.Type == StepRandomSplit {
+			body["percent"] = path.Percent
+		}
+		if path.Conditions != nil {
+			body["conditions"] = path.Conditions
+		}
+		paths = append(paths, body)
+	}
+
+	return paths
+}
+
 type AutomationExitEvent struct {
 	Event      string                `json:"event"`
-	Conditions *AutomationConditions `json:"conditions"`
+	Conditions *AutomationConditions `json:"conditions,omitempty"`
 }
 
 type AutomationExit struct {
-	Events     []AutomationExitEvent `json:"events"`
-	Conditions *AutomationConditions `json:"conditions"`
+	Events     []AutomationExitEvent `json:"events,omitempty"`
+	Conditions *AutomationConditions `json:"conditions,omitempty"`
 }
 
 type Automation struct {
@@ -245,6 +340,8 @@ type AutomationDetail struct {
 	Segments     []AutomationSegment            `json:"segments"`
 	StepStats    map[string]AutomationStepStats `json:"step_stats"`
 	Problems     []AutomationProblem            `json:"problems"`
+	// ETag is the version of the automation. Pass it to WithIfMatch.
+	ETag string `json:"etag"`
 }
 
 type AutomationListItem struct {
@@ -285,6 +382,23 @@ func (s *AutomationService) List(ctx context.Context, params ListAutomationsPara
 
 func (s *AutomationService) Get(ctx context.Context, automationID string, opts ...RequestOption) (*AutomationDetail, error) {
 	return call[AutomationDetail](ctx, s.client, http.MethodGet, buildPath("automations", automationID), nil, opts)
+}
+
+// Create makes an automation as a draft, with its trigger, steps and exit rules. When the
+// steps do not connect, the error lists every problem.
+func (s *AutomationService) Create(ctx context.Context, params CreateAutomationParams, opts ...RequestOption) (*AutomationDetail, error) {
+	return call[AutomationDetail](ctx, s.client, http.MethodPost, "/v1/automations", params, opts)
+}
+
+// Update changes the fields that are set. Turn the automation off before you change its
+// trigger, steps or exit rules.
+func (s *AutomationService) Update(ctx context.Context, automationID string, params UpdateAutomationParams, opts ...RequestOption) (*AutomationDetail, error) {
+	return call[AutomationDetail](ctx, s.client, http.MethodPatch, buildPath("automations", automationID), params, opts)
+}
+
+// Delete removes an automation and its runs. Turn it off first.
+func (s *AutomationService) Delete(ctx context.Context, automationID string, opts ...RequestOption) (*StatusOK, error) {
+	return call[StatusOK](ctx, s.client, http.MethodDelete, buildPath("automations", automationID), nil, opts)
 }
 
 func (s *AutomationService) UpdateStatus(ctx context.Context, automationID string, params UpdateAutomationStatusParams, opts ...RequestOption) (*AutomationDetail, error) {

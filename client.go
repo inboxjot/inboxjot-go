@@ -166,7 +166,7 @@ func hasIdempotencyKey(opts []RequestOption) bool {
 }
 
 // WithIfMatch sends If-Match with an update. The update fails with ErrPreconditionFailed
-// when the template changed after this ETag.
+// when the template or automation changed after this ETag.
 func WithIfMatch(etag string) RequestOption {
 	return func(config *requestConfig) {
 		config.ifMatch = etag
@@ -194,6 +194,7 @@ const (
 	ErrDomainNotVerified            ErrorName = "domain_not_verified"
 	ErrRateLimitExceeded            ErrorName = "rate_limit_exceeded"
 	ErrConflict                     ErrorName = "conflict"
+	ErrContactsWaiting              ErrorName = "contacts_waiting"
 	ErrPreconditionFailed           ErrorName = "precondition_failed"
 	ErrLimitExceeded                ErrorName = "limit_exceeded"
 	ErrTestMode                     ErrorName = "test_mode"

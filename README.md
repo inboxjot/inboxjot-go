@@ -50,6 +50,7 @@ client.Campaigns.SendTest(ctx, "cmp_...", inboxjot.SendTestCampaignParams{To: []
 client.Campaigns.Pause(ctx, "cmp_...")
 client.Campaigns.PickABTestWinner(ctx, "cmp_...", inboxjot.PickABTestWinnerParams{Variant: inboxjot.VariantB})
 client.Automations.UpdateStatus(ctx, "aut_...", inboxjot.UpdateAutomationStatusParams{Status: inboxjot.AutomationOn})
+client.Automations.Update(ctx, "aut_...", inboxjot.UpdateAutomationParams{Name: inboxjot.Value("Welcome")})
 client.Templates.Publish(ctx, "tpl_...")
 client.Segments.AddMembers(ctx, "seg_...", inboxjot.AddSegmentMembersParams{ContactIDs: []string{"con_..."}})
 
